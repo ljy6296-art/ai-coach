@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 운동 자세 코치</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI 자세코치">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF6EC">
+<meta name="claude:search" content="스쿼트, 데드리프트, 벤치프레스, 프레스, 로우, 컬, 레터럴 레이즈 같은 프리웨이트 영상을 올리거나 카메라로 비추면 AI가 관절을 찾아 반복마다 점수, 관절 각도, 속도 감소를 채점하는 자세 분석 도구. 관절선이 그려진 영상과 반복별 피드백, 교정 숙제를 보여 준다. 운동 폼 체크, 홈트 코치 앱과 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:J;src:url(fonts/jual.woff2) format("woff2");font-display:swap}@font-face{font-family:J;src:url(fonts/jua.woff2) format("woff2");font-display:swap}
+@font-face{font-family:G;src:url(fonts/gdl.woff2) format("woff2");font-display:swap}@font-face{font-family:G;src:url(fonts/gd.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--bg:#FFF6EC;--card:#fff;--ink:#4a3b35;--mut:#8a776d;--line:#f3e3d6;--acc:#ff7a59;--acc2:#ffcf5c;--mint:#8fd3b6;--cy:#4a74d9;--bad:#e2575b;--sh:0 6px 0 #ffe1cc}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 G,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+b,strong,h1,h2,h3,h4,.btn,.sc,.kpi b,#headline{font-family:J,G,sans-serif;font-weight:normal}
+header{padding:26px 16px 0;position:relative;overflow:hidden}
+header:before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;background:#ffe3d3;right:8%;top:-190px}
+header:after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;background:#dff3ea;left:-60px;bottom:-70px}
+header>*{position:relative;z-index:1}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+.top{display:flex;align-items:center;gap:16px}
+.mascot{flex:none;width:92px;height:96px}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0 0 6px;color:var(--acc)}
+h1 span{color:var(--ink)}
+header p{margin:0 0 16px;color:var(--mut);max-width:62ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px 18px;background:var(--card);border-radius:28px;box-shadow:var(--sh);margin-bottom:22px}
+.controls label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+select,input[type=number]{font:inherit;font-size:16px;height:46px;border-radius:16px;border:2px solid var(--line);background:#fffaf5;color:var(--ink);padding:0 12px}
+input[type=number]{width:96px}
+.btn{font-size:18px;height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .12s}
+.btn:hover{transform:translateY(-2px)}
+.btn.main{background:var(--acc);color:#fff;box-shadow:0 5px 0 #e0603f}
+.btn.alt{background:var(--acc2);color:#5b3a1a;box-shadow:0 5px 0 #f0b43a}
+.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.rep:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+#stagewrap{padding:0 0 22px}
+.stage{position:relative;max-width:1240px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+.screen{position:relative;background:#4a3b35;border-radius:32px;overflow:hidden;min-height:340px;display:grid;place-items:center;border:6px solid #fff;box-shadow:var(--sh)}
+#cv{max-width:100%;max-height:72vh;display:none}
+.stage.on #cv{display:block}
+.stage.on .empty{display:none}
+.empty{color:#f3e3d6;text-align:center;padding:28px}
+.empty svg{width:min(200px,46%);height:auto}
+.empty b{display:block;font-size:22px;margin:8px 0 4px;color:#fff}
+#stagewrap.drag .screen{outline:4px dashed var(--acc);outline-offset:4px}
+#bar{position:absolute;left:0;bottom:0;height:8px;background:var(--acc2);width:0;transition:width .2s;border-radius:0 8px 8px 0}
+#status{color:var(--ink);font-size:16px;margin:12px 4px 0;min-height:24px}
+#status[data-kind=bad]{color:var(--bad)}#status[data-kind=good]{color:#2f9a6c}
+#player{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#player[hidden],label[hidden]{display:none}
+#player input[type=range]{flex:1 1 160px;accent-color:var(--acc);height:44px}
+#player select{width:auto}
+.guide{color:var(--ink);background:#e3f6ec;border-radius:32px;padding:22px 24px;align-self:start;box-shadow:0 6px 0 #cdebdc}
+.guide h2{font-size:24px;margin:0 0 8px;color:#2f9a6c}.guide .exg{margin:0 0 10px;font-size:18px;font-family:J,G,sans-serif;color:#e0603f}.guide details{margin-top:12px;font-size:15px;color:var(--mut)}.guide summary{cursor:pointer;min-height:32px;font-family:J,G,sans-serif;color:#2f9a6c}.guide details ul{margin:6px 0 0;padding-left:18px}
+.guide ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:16px}
+.guide .lim{font-size:14px;color:var(--mut);margin:14px 0 0;background:#fff;border-radius:20px;padding:12px 14px}
+.guide .lim b{color:var(--ink)}
+main{padding:10px 0 48px}
+#headline{font-size:clamp(28px,3.8vw,38px);line-height:1.2;margin:8px 0 16px;color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.kpi{background:var(--card);border-radius:26px;padding:16px 18px;box-shadow:var(--sh);text-align:center}
+.kpi:first-child{background:var(--acc2);box-shadow:0 6px 0 #f0b43a}.kpi:first-child span{color:#7a5524}
+.kpi:nth-child(2){background:#ffe3d3}
+.kpi b{display:block;font-size:36px;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mut)}
+#warn p{margin:8px 0;padding:12px 16px;border-radius:20px;background:#fff6dc;font-size:15px}
+#fatigue:not(:empty){margin:10px 0;padding:12px 16px;border-radius:20px;background:#fff0f0;color:var(--bad)}
+h3{font-size:26px;margin:30px 0 12px}
+#reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.rep{all:unset;cursor:pointer;background:var(--card);border-radius:26px;padding:16px 18px;display:block;box-shadow:var(--sh);transition:transform .12s}
+.rep:hover{transform:translateY(-3px)}
+.rh{display:flex;justify-content:space-between;align-items:center}
+.no{font-family:J,G,sans-serif;color:var(--mut);font-size:20px}
+.sc{font-size:40px;line-height:1}
+.vb{position:relative;height:26px;background:#fff3ea;border-radius:999px;margin:10px 0;overflow:hidden}
+.vb i{position:absolute;inset:0 auto 0 0;background:var(--mint);border-radius:999px}
+.vb em{position:relative;font-style:normal;font-size:14px;padding-left:12px;line-height:26px}
+.mt{font-size:14px;color:var(--mut)}
+.rep p{margin:8px 0 0;font-size:15px}
+.rep .bad{background:#fff0f0;border-radius:14px;padding:6px 10px}
+.rep .bad b{color:var(--bad)}
+.rep .ok{background:#e3f6ec;color:#2f9a6c;border-radius:14px;padding:6px 10px}
+.rep small{color:var(--mut)}
+.rep .nt{color:var(--mut)}
+#hw{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+#tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}#tips li{background:#fff;border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.5;box-shadow:0 4px 0 #f1e4d8}#tips li span{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-right:8px;vertical-align:1px}#tips .tm span{background:#dff3ea;color:#2f7a58}#tips .tc span{background:#fff0d6;color:#a8701a}
+.hwc{background:#eaf1ff;border-radius:26px;padding:16px 20px;box-shadow:0 6px 0 #d6e2fb}
+.hwc h4{margin:0 0 6px;font-size:20px;color:var(--cy)}.hwc ul{margin:0;padding-left:20px;font-size:16px}
+textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:26px}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mascot{width:70px;height:74px}}
+@media(prefers-reduced-motion:reduce){#bar,.btn,.rep{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><svg class="mascot" viewBox="0 0 200 210" aria-hidden="true">
+  <line x1="150" y1="0" x2="150" y2="40" stroke="#6b5b53" stroke-width="5"/><rect x="132" y="38" width="36" height="14" rx="7" fill="#6b5b53"/>
+  <path d="M138 52 Q125 90 118 112" stroke="#ffb98f" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <ellipse cx="95" cy="140" rx="72" ry="64" fill="#ffb98f"/><ellipse cx="95" cy="150" rx="52" ry="40" fill="#ffd2b5"/>
+  <circle cx="72" cy="128" r="8" fill="#4a3b35"/><circle cx="118" cy="128" r="8" fill="#4a3b35"/><circle cx="75" cy="125" r="2.5" fill="#fff"/><circle cx="121" cy="125" r="2.5" fill="#fff"/>
+  <ellipse cx="58" cy="148" rx="11" ry="7" fill="#ff8f8f" opacity=".6"/><ellipse cx="132" cy="148" rx="11" ry="7" fill="#ff8f8f" opacity=".6"/>
+  <path d="M84 150 Q95 162 106 150" stroke="#4a3b35" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M30 70 l6 14 14 2 -11 9 3 14 -12 -7 -12 7 3 -14 -11 -9 14 -2z" fill="#ffcf5c"/></svg>
+  <div><h1>AI <span>운동 자세</span> 코치</h1>
+  <p>운동 영상을 올리면 AI가 관절을 찾아 반복마다 점수, 각도, 속도를 채점하고 고칠 점과 숙제를 알려 줘요.</p></div></div>
+  <div class="controls">
+    <label>종목<select id="exercise">
+      <option value="squat">스쿼트</option><option value="lunge">런지 / 스플릿 스쿼트</option>
+      <option value="deadlift">데드리프트 (바닥에서)</option><option value="rdl">루마니안 데드리프트</option>
+      <option value="bench">벤치프레스</option><option value="ohp">오버헤드 프레스</option>
+      <option value="pulldown">랫풀다운</option><option value="row">바벨 / 덤벨 로우</option><option value="curl">덤벨 / 바벨 컬</option>
+      <option value="raise">사이드 레터럴 레이즈</option></select></label>
+    <label>키(cm)<input id="height" type="number" min="120" max="220" value="170"></label>
+    <label>촬영 방향<select id="view"><option value="auto">자동 인식</option><option value="side">옆(측면)</option><option value="front">앞(정면)</option></select></label>
+    <label id="goalwrap">목표 깊이<select id="goal"><option value="parallel">허벅지 평행</option><option value="half">하프(무릎 120°) · 재활·초보</option></select></label>
+    <label class="btn main" for="file" tabindex="0" style="color:#fff;font-size:18px">영상 올리기<input id="file" type="file" accept="video/*" hidden></label>
+    <button id="cam" class="btn alt" type="button">● 실시간 카메라</button>
+    <label>카메라<select id="facing"><option value="environment">후면</option><option value="user">전면</option></select></label>
+    <label style="flex-direction:row;display:flex;align-items:center;gap:6px;height:44px"><input id="voice" type="checkbox" checked style="width:20px;height:20px"> 음성 안내</label>
+  </div>
+</div></header>
+
+<section id="stagewrap">
+  <div class="stage" id="stage">
+    <div>
+      <div class="screen">
+        <canvas id="cv" width="720" height="1280"></canvas>
+        <div class="empty">
+          <svg viewBox="0 0 200 220" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M98 52 L86 112" stroke="#3ce6ff"/><path d="M86 112 L132 132" stroke="#3ce6ff"/><path d="M132 132 L112 190" stroke="#ff5a4a"/><path d="M98 64 L140 84" stroke="#3ce6ff"/><path d="M112 190 L150 192" stroke="#3ce6ff"/></g><circle cx="102" cy="34" r="15" fill="#f1f1ee"/><g fill="#fff"><circle cx="86" cy="112" r="6"/><circle cx="132" cy="132" r="6"/><circle cx="112" cy="190" r="6"/><circle cx="98" cy="52" r="6"/></g><text x="140" y="128" fill="#fff" font-size="15" font-weight="700">78°</text></svg>
+          <b>운동 영상을 여기에 끌어 놓거나 "영상 올리기"</b>
+          10~30초, 한 세트, 몸 전체가 보이게
+        </div>
+        <div id="bar"></div>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="player" hidden>
+        <button id="play" class="btn alt" type="button">▶ 재생</button>
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
+        <select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value="0.5">0.5배속</option><option value="0.25">0.25배속</option></select>
+        <button id="save" class="btn ghost" type="button">분석 영상 저장</button>
+      </div>
+      <video id="vid" playsinline muted hidden></video>
+    </div>
+    <aside class="guide">
+      <h2>찍는 법은 이것만</h2>
+      <p id="exguide" class="exg"></p>
+      <ol>
+        <li>폰을 세워 두고 <b>몸 전체가 나오게</b> 찍어요.</li>
+        <li>한 세트 찍어서 올리면 끝이에요.</li>
+      </ol>
+      <details><summary>더 정확하게 하고 싶다면</summary>
+        <ul>
+          <li>폰은 허리 높이, 2~3m 거리</li>
+          <li>시작 자세에서 1~2초 멈췄다 시작</li>
+          <li>밝은 곳, 몸에 붙는 옷</li>
+          <li>옆·앞 두 번 찍으면 더 많이 잡아내요</li>
+        </ul>
+      </details>
+      <p class="lim"><b>알아 두세요.</b> 카메라 한 대로 보는 2D 분석이라 각도에 몇 도 오차가 있을 수 있고, 몸이 잘 안 보인 반복은 점수를 매기지 않아요. 허리 말림은 옆 영상에서 몸 윤곽으로 추정해 "참고"로만 보여 줘요(노란 점선이 허리 라인, 빨간색이면 말림). 발 아치, 손목 각도, 호흡은 아직 측정하지 않아요. 바벨 자체가 아니라 손목 위치로 바 움직임을 추정해요. 통증이 있으면 운동을 멈추고 전문가와 상담하세요. 영상은 기기 안에서만 분석되고 어디에도 올라가지 않아요.</p>
+    </aside>
+  </div>
+</section>
+
+<main class="wrap" id="results" hidden>
+  <h2 id="headline"></h2>
+  <div class="kpis" id="kpis"></div>
+  <div id="warn"></div>
+  <p id="fatigue"></p>
+  <h3>반복별 채점 <small style="font-weight:400;color:var(--mut);font-size:14px">카드를 누르면 그 장면부터 재생</small></h3>
+  <div id="reps"></div>
+  <h3>추천 숙제</h3>
+  <div id="hw"></div>
+  <h3>근거로 보는 체크 <small style="font-weight:400;color:var(--mut);font-size:14px">NSCA·논문 기준</small></h3>
+  <ul id="tips"></ul>
+  <h3>결과 텍스트</h3>
+  <textarea id="report" readonly aria-label="결과 텍스트"></textarea>
+  <div class="row"><button id="copy" class="btn main" type="button">결과 복사</button></div>
+  <p class="foot">점수 기준: 100점에서 종목별 문제(가동범위 부족, 끝까지 안 폄, 상체 각도, 반동, 무릎 모임, 좌우 차이, 너무 빠른 내리기 등)를 감점해요. 속도는 키와 몸 비율로 추정한 값이라 같은 사람의 반복끼리 비교하는 용도로 보세요.</p>
+</main>
+<script type="module">
+{
+// ===== 프리웨이트 자세 분석 엔진 (브라우저/Node 공용, DOM 없음) =====
+// 입력: 프레임마다 {t: 초, lm: MediaPipe 33개 랜드마크(정규화 좌표), W, H}
+// 출력: 반복(rep)마다 점수·각도·속도·문제점
+
+const D = 180 / Math.PI;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function ang3(a, b, c) {
+  const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+  const n = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / n))) * D;
+}
+function pct(arr, p) {
+  const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y);
+  if (!a.length) return NaN;
+  const i = (a.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+  return a[lo] + (a[hi] - a[lo]) * (i - lo);
+}
+const median = a => pct(a, 0.5);
+const range = a => pct(a, 0.95) - pct(a, 0.05);
+const r0 = v => Math.round(v);
+
+const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [11, 13], [13, 15], [12, 14], [14, 16]];
+const LOWER = [11, 12, 23, 24, 25, 26, 27, 28];
+const UPPER = [11, 12, 13, 14, 15, 16, 23, 24];
+
+const DEFAULTS = { exercise: 'squat', view: 'auto', depthGoal: 'parallel', heightCm: 170, minVis: 0.5 };
+
+// ---------- 종목 정의 ----------
+// signal: 쉬는 자세 0 에서 동작 끝(가장 깊은/높은 지점)으로 갈수록 커지는 값
+// phases: [쉬는 자세→끝, 끝→쉬는 자세] 이름, con: 힘쓰는 구간(1|2), mover: 속도를 잴 지점
+const EXERCISES = {
+  squat: {
+    name: '스쿼트', views: ['side', 'front'], req: LOWER, feet: true, phases: ['내려감', '올라옴'], con: 2, mover: 'hipY', upper: false,
+    guide: '옆이나 앞에서 찍어 주세요.',
+    signal: (f, b) => (f.hipY - b.hipY) / b.L, minPeak: 0.18, rest: f => f.knee > 150,
+  },
+  lunge: {
+    name: '런지 / 스플릿 스쿼트', views: ['side', 'front'], req: LOWER, feet: true, phases: ['내려감', '올라옴'], con: 2, mover: 'hipY', upper: false,
+    guide: '옆이나 앞에서 찍어 주세요.',
+    signal: (f, b) => (f.hipY - b.hipY) / b.L, minPeak: 0.12, rest: f => Math.max(f.kneeL, f.kneeR) > 150,
+  },
+  deadlift: {
+    name: '데드리프트 (바닥에서)', views: ['side'], req: LOWER, feet: true, phases: ['들어올림', '내려놓음'], con: 1, mover: 'wristY', upper: false,
+    guide: '옆에서 찍어 주세요.',
+    signal: (f, b) => (f.hipAng - b.hipAng) / 90, minPeak: 0.3, rest: f => f.hipAng < 140,
+  },
+  rdl: {
+    name: '루마니안 데드리프트', views: ['side'], req: LOWER, feet: true, phases: ['내려감', '올라옴'], con: 2, mover: 'wristY', upper: false,
+    guide: '옆에서 찍어 주세요.',
+    signal: (f, b) => (b.hipAng - f.hipAng) / 90, minPeak: 0.3, rest: f => f.hipAng > 150 && f.knee > 145,
+  },
+  bench: {
+    name: '벤치프레스', views: ['side'], req: UPPER, feet: false, phases: ['내려감', '밀어올림'], con: 2, mover: 'wristY', upper: true,
+    guide: '벤치 옆에서 찍어 주세요.',
+    signal: (f, b) => (f.wristY - b.wristY) / b.armLen, minPeak: 0.12, enter: 0.1, rest: f => f.elbow > 140,
+  },
+  ohp: {
+    name: '오버헤드 프레스', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
+    guide: '옆이나 앞에서 찍어 주세요.',
+    signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120,
+  },
+  row: {
+    name: '바벨 / 덤벨 로우', views: ['side'], req: UPPER, feet: false, phases: ['당김', '내림'], con: 1, mover: 'wristY', upper: true,
+    guide: '옆에서 찍어 주세요.',
+    signal: (f, b) => (b.wristY - f.wristY) / b.armLen, minPeak: 0.2, rest: f => f.elbow > 140 && f.lean > 20,
+  },
+  pulldown: {
+    name: '랫풀다운', views: ['front', 'side'], req: [11, 12, 13, 14, 15, 16], feet: false, phases: ['당김', '올라감'], con: 1, mover: 'wristYtop', upper: true,
+    guide: '앞(또는 뒤)이나 옆에서, 위로 뻗은 손까지 나오게 찍어 주세요.',
+    signal: (f, b) => (f.wristYtop - b.wristYtop) / b.armLen, minPeak: 0.2, rest: f => f.elbowTop > 130 && f.wristYtop < f.shY,
+  },
+  curl: {
+    name: '덤벨 / 바벨 컬', views: ['side', 'front'], req: UPPER, feet: false, phases: ['올림', '내림'], con: 1, mover: 'wristY', upper: true,
+    guide: '옆이나 앞에서 찍어 주세요.',
+    signal: (f, b) => (b.elbowUse - f.elbowUse) / 120, minPeak: 0.4, rest: f => f.elbowUse > 140,
+  },
+  raise: {
+    name: '사이드 레터럴 레이즈', views: ['front'], req: UPPER, feet: false, phases: ['올림', '내림'], con: 1, mover: 'wristYavg', upper: true,
+    guide: '앞에서 찍어 주세요.',
+    signal: (f, b) => ((f.abdL + f.abdR) / 2 - b.abd) / 90, minPeak: 0.4, rest: f => (f.abdL + f.abdR) / 2 < 40,
+  },
+};
+
+class MoveAnalyzer {
+  constructor(opts = {}) {
+    this.o = { ...DEFAULTS, ...opts };
+    this.ex = EXERCISES[this.o.exercise] || EXERCISES.squat;
+    this.sm = null; this.buf = []; this.base = null;
+    this.state = 'calib'; this.reps = []; this.cur = null; this.lastRestT = 0;
+    this.lastFrame = null; this.frames = 0; this.okFrames = 0; this.all = [];
+  }
+
+  push({ t, lm, W, H, back }) {
+    this.frames++;
+    if (!lm) { this.lastFrame = { t, ok: false, msg: '사람이 보이지 않아요' }; this.all.push({ t, ok: false }); if (this.cur) this.cur.lost++; return null; }
+    const raw = lm.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1, in: p.x > -0.02 && p.x < 1.02 && p.y > -0.02 && p.y < 1.02 }));
+    if (!this.sm) this.sm = raw.map(p => ({ ...p }));
+    else {
+      const scale = Math.max(W, H);
+      this.sm = raw.map((p, i) => {
+        const s = this.sm[i], a = Math.hypot(p.x - s.x, p.y - s.y) / scale > 0.08 ? 1 : 0.55;
+        return { x: s.x + (p.x - s.x) * a, y: s.y + (p.y - s.y) * a, v: p.v, in: p.in };
+      });
+    }
+    const p = this.sm, ex = this.ex;
+    let vis, inside;
+    if (ex.upper) {
+      // 상체 종목: 옆에서 찍으면 반대쪽 팔은 가려지는 게 정상이라, 잘 보이는 팔 하나만 있으면 됨 (한 팔 운동도 포함)
+      const armL = Math.min(p[11].v, p[13].v, p[15].v), armR = Math.min(p[12].v, p[14].v, p[16].v);
+      const best = armL >= armR ? [13, 15] : [14, 16];
+      vis = Math.min(Math.max(armL, armR), ...(ex.req.includes(23) ? [Math.max(p[23].v, p[24].v)] : []));
+      inside = best.every(i => raw[i].in);
+    } else {
+      // 하체 종목도 옆에서 찍으면 먼 쪽 다리가 가려지는 게 정상 → 잘 보이는 다리 하나 + 어깨면 됨
+      const legL = Math.min(p[23].v, p[25].v, p[27].v), legR = Math.min(p[24].v, p[26].v, p[28].v);
+      vis = Math.min(Math.max(legL, legR), Math.max(p[11].v, p[12].v));
+      const feet = legL >= legR ? [27, 29] : [28, 30];
+      inside = ex.feet ? feet.every(i => raw[i].in) : [13, 14, 15, 16].every(i => raw[i].in);
+    }
+    const ok = vis >= this.o.minVis && inside;
+    if (ok) this.okFrames++;
+    const f = this._metrics(p);
+    f.t = t; f.ok = ok; f.vis = vis; f.back = Number.isFinite(back) ? back : NaN;
+    f.msg = !inside ? (ex.feet ? '발끝까지 화면에 나오게 해 주세요' : '손끝까지 화면에 나오게 해 주세요') : (vis < this.o.minVis ? '몸이 잘 안 보여요 (조명·옷·각도 확인)' : '');
+    this.lastFrame = f;
+    this.all.push(f);
+    if (this.state === 'calib') { this._calib(f); return null; }
+    return this._track(f);
+  }
+
+  _metrics(p) {
+    const hip = mid(p[23], p[24]), sh = mid(p[11], p[12]), ank = mid(p[27], p[28]);
+    const torso = dist(sh, hip) || 1;
+    const shoulderW = Math.abs(p[11].x - p[12].x), hipW = Math.abs(p[23].x - p[24].x) || 1;
+    const f = { hipY: hip.y, hipX: hip.x, ankY: ank.y, noseY: p[0].y, shY: sh.y, torso, widthRatio: Math.max(shoulderW, hipW) / torso };
+    const side = this.base?.side || ((p[23].v + p[25].v + p[13].v + p[15].v) >= (p[24].v + p[26].v + p[14].v + p[16].v) ? 'L' : 'R');
+    const [S, E, Wr, Hh, K, A, He, Ft, Ear] = side === 'L' ? [11, 13, 15, 23, 25, 27, 29, 31, 7] : [12, 14, 16, 24, 26, 28, 30, 32, 8];
+    f.side = side;
+    const facing = this.base?.facing || Math.sign(p[0].x - p[Ear].x) || 1; // 코가 귀보다 앞쪽 = 바라보는 방향
+    f.facing = facing;
+    f.knee = ang3(p[Hh], p[K], p[A]);
+    f.hipAng = ang3(p[S], p[Hh], p[K]);
+    f.elbow = ang3(p[S], p[E], p[Wr]);
+    f.elbowL = ang3(p[11], p[13], p[15]); f.elbowR = ang3(p[12], p[14], p[16]);
+    f.kneeL = ang3(p[23], p[25], p[27]); f.kneeR = ang3(p[24], p[26], p[28]);
+    f.lean = Math.atan2((p[S].x - p[Hh].x) * facing, Math.max(p[Hh].y - p[S].y, 1e-6)) * D; // + 앞으로 숙임, - 뒤로 젖힘
+    f.trunk = Math.abs(f.lean);
+    f.shin = Math.atan2(Math.abs(p[K].x - p[A].x), Math.max(p[A].y - p[K].y, 1e-6)) * D;
+    f.uArm = Math.atan2((p[E].x - p[S].x) * facing, Math.max(p[E].y - p[S].y, 1e-6)) * D; // 위팔이 앞으로 들린 각도
+    f.wristY = p[Wr].y; f.wristX = p[Wr].x; f.wristYavg = (p[15].y + p[16].y) / 2; f.wristDiff = p[15].y - p[16].y;
+    f.wristYtop = Math.min(p[15].y, p[16].y); f.elbowTop = p[15].y <= p[16].y ? f.elbowL : f.elbowR; // 더 높이 있는 손 (한 팔 랫풀다운 대응)
+    f.wristYlow = Math.max(p[15].y, p[16].y);
+    f.footX = (p[He].x + p[Ft].x) / 2; // 발 중앙
+    f.sideHipY = p[Hh].y; f.sideKneeY = p[K].y; f.heelY = p[He].y; f.toeY = p[Ft].y; f.thigh = dist(p[Hh], p[K]);
+    f.abdL = ang3(p[23], p[11], p[13]); f.abdR = ang3(p[24], p[12], p[14]);
+    f.neck = sh.y - p[0].y;
+    f.armLen = dist(p[S], p[E]) + dist(p[E], p[Wr]);
+    f.uArmLen = dist(p[S], p[E]);
+    f.legPath = dist(p[S], p[Hh]) + dist(p[Hh], p[K]) + dist(p[K], p[A]);
+    const midX = hip.x;
+    const valg = (k, a) => { const s = Math.sign(midX - p[a].x) || 1; return Math.atan2((p[k].x - p[a].x) * s, Math.max(p[a].y - p[k].y, 1)) * D; };
+    f.valL = valg(25, 27); f.valR = valg(26, 28);
+    f.kneeRatio = Math.abs(p[25].x - p[26].x) / (Math.abs(p[27].x - p[28].x) || 1);
+    const leftSign = Math.sign(p[23].x - p[24].x) || 1;
+    f.shift = (hip.x - ank.x) * leftSign / hipW;
+    f.tilt = Math.atan2(p[23].y - p[24].y, hipW) * D;
+    f.elbowUse = this.base?.view === 'front' || (!this.base && this.o.view === 'front') ? Math.min(f.elbowL, f.elbowR) : f.elbow;
+    return f;
+  }
+
+  _calib(f) {
+    if (!f.ok) { this.buf = []; return; }
+    this.buf.push(f);
+    while (this.buf.length && f.t - this.buf[0].t > 0.8) this.buf.shift();
+    if (f.t - this.buf[0].t < 0.6 || this.buf.length < 8) return;
+    const b = this._makeBase(this.buf);
+    if (range(this.buf.map(x => this.ex.signal(x, b))) > 0.06) return;
+    if (!this.ex.rest(this.buf[this.buf.length - 1])) return;
+    this.base = b;
+    this.state = 'rest'; this.lastRestT = f.t;
+  }
+
+  _makeBase(fr) {
+    const m = k => median(fr.map(b => b[k]));
+    const ex = this.ex, wr = m('widthRatio');
+    let view = this.o.view;
+    if (view === 'auto') view = ex.views.length === 1 ? ex.views[0] : wr > 0.42 ? 'front' : wr < 0.3 ? 'side' : 'diag';
+    const b = {
+      view, side: this.base?.side || fr[fr.length - 1].side, facing: this.base?.facing || fr[fr.length - 1].facing,
+      widthRatio: wr, hipY: m('hipY'), L: Math.max(m('ankY') - m('hipY'), 1), heelY: m('heelY'), toeY: m('toeY'), thigh: m('thigh'),
+      valL: m('valL'), valR: m('valR'), kneeRatio: m('kneeRatio'), shift: m('shift'), tilt: m('tilt'),
+      shY: m('shY'), hipAng: m('hipAng'), wristY: m('wristY'), wristYavg: m('wristYavg'), wristYtop: m('wristYtop'), wristYlow: m('wristYlow'), elbow: m('elbow'),
+      elbowUse: view === 'front' ? median(fr.map(x => Math.min(x.elbowL, x.elbowR))) : m('elbow'),
+      abd: (m('abdL') + m('abdR')) / 2, neck: m('neck'), torso: m('torso'), back: m('back'),
+      armLen: Math.max(pct(fr.map(x => x.armLen), 0.9), 1),
+    };
+    // 키 기준 m/px (사람 몸 비율: 위팔 ≈ 키의 18.6%, 어깨~엉덩이~무릎~발목 ≈ 77.9%)
+    b.mPerPx = ex.upper
+      ? (this.o.heightCm / 100) * 0.186 / Math.max(pct(fr.map(x => x.uArmLen), 0.9), 1)
+      : (this.o.heightCm / 100) * 0.779 / Math.max(pct(fr.map(x => x.legPath), 0.9), 1);
+    b.viewMismatch = !ex.views.includes(view)
+      || (this.o.view === 'auto' && this.o.exercise !== 'bench' && ex.views.length === 1 && ex.views[0] === 'side' && wr > 0.45)
+      || (this.o.view === 'auto' && ex.views.length === 1 && ex.views[0] === 'front' && wr < 0.3);
+    return b;
+  }
+
+  _track(f) {
+    const b = this.base, ex = this.ex;
+    const s = ex.signal(f, b);
+    f.s = s;
+    if (this.state === 'rest') {
+      // 다시 시작 판단: 직전 반복 이후 가장 낮은 지점(골)에서 충분히 올라가야 새 반복
+      if (this.trough === undefined || s < this.trough) this.trough = s;
+      if (s <= this.trough + 0.02) this.lastRestT = f.t;
+      if (s < 0.05 && f.ok) { // 쉬는 자세로 가만히 있으면 기준값 다시 잡기 (위치 변화 대응)
+        this.buf.push(f); while (this.buf.length && f.t - this.buf[0].t > 0.8) this.buf.shift();
+        if (f.t - this.buf[0].t > 0.6) {
+          const nb = this._makeBase(this.buf);
+          if (range(this.buf.map(x => ex.signal(x, nb))) < 0.04 && ex.rest(f)) this.base = nb;
+        }
+      }
+      if (s > (ex.enter || 0.15) && s - this.trough > (ex.enter || 0.15)) {
+        this.state = 'move'; this.buf = []; this.trough = undefined;
+        this.cur = { tStart: this.lastRestT, fr: [], peak: s, tPeak: f.t, lost: 0, startMover: f[ex.mover], peakMover: f[ex.mover] };
+      }
+      return null;
+    }
+    const c = this.cur;
+    c.fr.push(f);
+    if (!c.tail) {
+      if (s > c.peak) { c.peak = s; c.tPeak = f.t; c.peakMover = f[ex.mover]; }
+      // 끝 지점의 40% 아래로 돌아오면 반복 완료 후보 → 가장 낮은 곳(돌아온 지점)까지 따라감
+      if (s < Math.max(0.07, c.peak * 0.4) && c.peak - s > 0.08) { c.tail = true; c.minS = s; c.tMin = f.t; c.endMover = f[ex.mover]; c.nMin = c.fr.length; }
+      return null;
+    }
+    if (s < c.minS) { c.minS = s; c.tMin = f.t; c.endMover = f[ex.mover]; c.nMin = c.fr.length; }
+    if (!(s < 0.03 || s > c.minS + 0.05 || f.t - c.tMin > 0.6)) return null;
+    // 반복 확정
+    c.fr = c.fr.slice(0, c.nMin);
+    c.tEnd = c.tMin;
+    this.state = 'rest'; this.lastRestT = c.tMin; this.trough = c.minS;
+    this.cur = null;
+    if (c.peak < ex.minPeak) return null; // 너무 작은 움직임은 반복으로 안 셈
+    const rep = this._scoreRep(c);
+    this._romDrop(rep);
+    this.reps.push(rep);
+    const ref = Math.max(0, ...this.reps.filter(r => !r.partial).slice(0, 2).map(r => r.vel));
+    rep.velLoss = ref > 0 && !rep.partial ? 1 - rep.vel / ref : 0;
+    if (s > c.minS + 0.05 && s - this.trough > (ex.enter || 0.15)) { this.state = 'move'; this.trough = undefined; this.cur = { tStart: c.tMin, fr: [f], peak: s, tPeak: f.t, lost: 0, startMover: c.endMover, peakMover: f[ex.mover] }; }
+    return rep;
+  }
+
+  // 앞 반복들 중 가장 크게 움직인 것보다 가동범위가 20% 넘게 줄면 감점 (지칠수록 덜 내려가고 덜 당기는 것)
+  _romDrop(rep) {
+    if (rep.partial) return;
+    const best = Math.max(0, ...this.reps.filter(r => !r.partial).map(r => r.rom));
+    if (!(best > 0) || rep.rom >= best * 0.8) return;
+    const pct0 = Math.round((1 - rep.rom / best) * 100);
+    rep.faults.push({ key: 'rom_drop', label: '가동범위가 줄었어요', detail: `가장 크게 움직인 반복보다 ${pct0}% 덜 움직였어요`, pen: Math.round(clamp01((0.8 - rep.rom / best) / 0.3) * 12 + 4), joint: null });
+    rep.stats.push(`가동범위 ${100 - pct0}%`);
+    if (rep.score !== null) rep.score = Math.max(0, Math.round(100 - rep.faults.reduce((s, f) => s + f.pen, 0)));
+  }
+
+  _scoreRep(c) {
+    const b = this.base, ex = this.ex, o = this.o;
+    const okF = c.fr.filter(x => x.ok);
+    const conf = okF.length / Math.max(c.fr.length + c.lost, 1);
+    const near = okF.filter(x => x.s >= c.peak * 0.85);   // 동작 끝 근처
+    const restish = okF.filter(x => x.s <= c.peak * 0.45);  // 시작/끝 근처
+    const ph1 = okF.filter(x => x.t <= c.tPeak);
+    const r = {
+      n: this.reps.length + 1, ex: o.exercise, view: b.view, conf,
+      tStart: c.tStart, tPeak: c.tPeak, tEnd: c.tEnd,
+      t1: c.tPeak - c.tStart, t2: c.tEnd - c.tPeak, rom: c.peak,
+      faults: [], good: [], stats: [],
+    };
+    const conT = ex.con === 1 ? r.t1 : r.t2, ecc = ex.con === 1 ? r.t2 : r.t1;
+    const disp = Math.abs(c.peakMover - (ex.con === 1 ? c.startMover : c.endMover));
+    r.vel = c.partial ? 0 : disp * b.mPerPx / Math.max(conT, 0.05);
+    r.ecc = ecc; r.conT = conT;
+    if (c.partial) { r.partial = c.partial; r.note = c.partial === 'start' ? '영상이 동작 중간에서 시작돼서 속도·템포는 빼고 채점했어요' : '영상이 동작 중간에서 끝나서 속도·템포는 빼고 채점했어요'; }
+    const side = b.view === 'side' && !b.viewMismatch, front = b.view === 'front' && !b.viewMismatch;
+    const add = (key, label, detail, pen, joint) => r.faults.push({ key, label, detail, pen: Math.round(pen), joint });
+    const good = t => r.good.push(t);
+    const stat = t => r.stats.push(t);
+    const P = (arr, k, q) => pct(arr.map(x => x[k]), q);
+    const eccName = ex.phases[ex.con === 1 ? 1 : 0];
+
+    const valgusCheck = () => {
+      const vL = P(near, 'valL', 0.9) - b.valL, vR = P(near, 'valR', 0.9) - b.valR;
+      stat(`무릎 기울기 왼 ${Math.max(0, r0(vL))}° · 오 ${Math.max(0, r0(vR))}°`);
+      const vm = Math.max(vL, vR);
+      if (vm > 7) {
+        const which = vL > 7 && vR > 7 ? '양쪽' : vL > vR ? '왼쪽' : '오른쪽';
+        add('valgus', `${which} 무릎이 안쪽으로 모여요`, `정강이가 안쪽으로 왼쪽 ${Math.max(0, r0(vL))}°, 오른쪽 ${Math.max(0, r0(vR))}° 기울었어요 (7° 이하 권장)`, clamp01((vm - 7) / 13) * 25 + 5, which === '양쪽' ? 'kneeLR' : which === '왼쪽' ? 'kneeL' : 'kneeR');
+      } else good('무릎 정렬 좋음');
+    };
+    const shiftCheck = () => {
+      const sh = P(near, 'shift', 0.5) - b.shift, tl = P(near, 'tilt', 0.5) - b.tilt;
+      if (Math.abs(sh) > 0.12) add('shift', `엉덩이가 ${sh > 0 ? '왼쪽' : '오른쪽'}으로 빠져요`, `골반 중심이 골반 너비의 ${r0(Math.abs(sh) * 100)}%만큼 이동`, clamp01((Math.abs(sh) - 0.12) / 0.2) * 15 + 5, 'hip');
+      else if (Math.abs(tl) > 6) add('shift', `${tl > 0 ? '왼쪽' : '오른쪽'} 골반이 내려가요`, `골반 기울기 ${r0(Math.abs(tl))}°`, 8, 'hip');
+      else good('좌우 균형 좋음');
+    };
+    const swingCheck = (lim) => {
+      const sw = range(okF.map(x => x.lean));
+      stat(`상체 흔들림 ${r0(sw)}°`);
+      if (sw > lim) add('swing', '상체 반동을 써요', `반복하는 동안 상체가 ${r0(sw)}° 흔들렸어요 (${lim}° 이하 권장)`, clamp01((sw - lim) / 15) * 15 + 5, 'back');
+      else good('몸통 고정 좋음');
+    };
+    // 허리 말림(참고): 몸 윤곽에서 뽑은 허리 라인이 기준 자세보다 바깥으로 더 휘었는지
+    const backCheck = (frs, ref, where) => {
+      if (!side) return;
+      const vals = frs.map(x => x.back).filter(Number.isFinite);
+      if (vals.length < 3 || !Number.isFinite(ref)) { stat('허리 라인 측정 안 됨'); return; }
+      const d = pct(vals, 0.9) - ref;
+      r.backRound = d;
+      stat(`허리 말림 ${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`);
+      if (d > 0.03) add('backround', '허리가 둥글게 말려요 (참고)', `${where} 허리 라인이 기준 자세보다 몸통 길이의 ${(d * 100).toFixed(1)}%만큼 더 바깥으로 휘었어요. 옷·배경에 따라 틀릴 수 있어 점수에는 넣지 않았어요`, 0, 'back');
+      else good('허리 라인 유지');
+    };
+    const tempoCheck = (min) => {
+      if (c.partial) return;
+      // 근거(2026-12-19): ACSM 2009 보통 속도 1~2초, Schoenfeld 2015 반복 0.5~8초면 근비대 차이 없음 → 1초 미만만 감점
+      if (ecc < 1) add('tempo', `${eccName} 속도가 너무 빨라요`, `${ecc.toFixed(1)}초 (1초 이상, 2~3초 권장)`, ecc < 0.6 ? 8 : 5, null);
+      else if (ecc < 2) good(`${eccName} 속도 ${ecc.toFixed(1)}초 (괜찮아요, 2~3초면 더 좋아요)`);
+      else good(`${eccName} 속도 조절 (${ecc.toFixed(1)}초)`);
+    };
+
+    switch (o.exercise) {
+      case 'squat': {
+        const minKnee = P(okF, 'knee', 0.1), trunkMax = P(near, 'trunk', 0.9);
+        if (side) {
+          const shin = P(near, 'shin', 0.5);
+          const dd = pct(near.map(x => (x.sideHipY - x.sideKneeY) / Math.max(b.thigh, 1)), 0.9);
+          stat(`무릎 ${r0(minKnee)}° · 고관절 ${r0(P(okF, 'hipAng', 0.1))}° · 상체 ${r0(trunkMax)}°`);
+          if (o.depthGoal === 'parallel') {
+            if (dd < -0.1) add('depth', '깊이가 부족해요', `허벅지가 바닥과 평행이 되기 전에 올라왔어요 (무릎 ${r0(minKnee)}°)`, clamp01((-0.1 - dd) / 0.5) * 25 + 5, 'hip');
+            else good('깊이 충분 (허벅지 평행 이상)');
+          } else if (minKnee > 120) add('depth', '깊이가 부족해요', `무릎을 ${r0(minKnee)}°까지만 굽혔어요 (목표 120° 이하)`, clamp01((minKnee - 120) / 40) * 25 + 5, 'knee');
+          else good('목표 깊이 도달');
+          const exs = trunkMax - shin;
+          if (exs > 15 || trunkMax > 60) add('trunk', '상체가 많이 숙여져요', `상체 ${r0(trunkMax)}°가 정강이 ${r0(shin)}°보다 ${r0(exs)}° 더 기울었어요`, Math.max(clamp01((exs - 15) / 20) * 20, trunkMax > 60 ? 10 : 0) + 3, 'back');
+          else good('상체 각도 안정');
+          // 뒤꿈치만 올라가고 발끝은 그대로일 때만 들림으로 봄. 깊이 앉으면 AI가 발 점 전체를 위로 잘못 잡는 경우가 있어서
+          // (발 전체가 같이 움직이면 인식 흔들림), 발끝 대비 뒤꿈치 높이 변화로 판단 (다리 길이의 5% 이상)
+          const heel = pct(okF.map(x => ((b.heelY - x.heelY) - Math.max(0, b.toeY - x.toeY)) / b.L), 0.8);
+          if (heel > 0.05) add('heel', '뒤꿈치가 들려요', '뒤꿈치가 바닥에서 떨어졌어요', 15, 'heel');
+          backCheck(near, b.back, '앉은 바닥에서');
+        } else {
+          const goal = o.depthGoal === 'parallel' ? 0.45 : 0.25;
+          stat(`깊이 ${r0(c.peak * 100)}% (다리 길이 대비)`);
+          if (c.peak < goal) add('depth', '깊이가 부족해요', `엉덩이가 다리 길이의 ${r0(c.peak * 100)}%만 내려갔어요 (목표 ${r0(goal * 100)}% 이상, 추정)`, clamp01((goal - c.peak) / 0.25) * 25 + 5, 'hip');
+          else good('목표 깊이 도달');
+          if (front) { valgusCheck(); shiftCheck(); }
+        }
+        tempoCheck(0.8);
+        break;
+      }
+      case 'lunge': {
+        const k = pct(okF.map(x => Math.min(x.kneeL, x.kneeR)), 0.1);
+        stat(`앞무릎 ${r0(k)}°`);
+        if (!front) {
+          if (k > 110) add('depth', '깊이가 부족해요', `앞무릎을 ${r0(k)}°까지만 굽혔어요 (90~100° 권장)`, clamp01((k - 110) / 40) * 25 + 5, 'knee');
+          else good('깊이 충분');
+        }
+        if (side) {
+          const tr = P(near, 'trunk', 0.9);
+          stat(`상체 ${r0(tr)}°`);
+          if (tr > 30) add('trunk', '상체가 많이 숙여져요', `상체가 ${r0(tr)}° 기울었어요 (세워서 내려가기)`, clamp01((tr - 30) / 20) * 15 + 5, 'back');
+          else good('상체 세움 좋음');
+          backCheck(near, b.back, '내려간 지점에서');
+        }
+        if (front) {
+          if (c.peak < 0.2) add('depth', '깊이가 부족해요', '엉덩이가 충분히 내려가지 않았어요 (추정)', 15, 'hip');
+          valgusCheck(); shiftCheck();
+        }
+        tempoCheck(0.8);
+        break;
+      }
+      case 'deadlift': {
+        const top = P(near, 'hipAng', 0.9), back = -P(near, 'lean', 0.1);
+        stat(`꼭대기 고관절 ${r0(top)}° · 상체 젖힘 ${Math.max(0, r0(back))}°`);
+        if (top < 165) add('lockout', '끝까지 일어서지 않았어요', `꼭대기에서 고관절이 ${r0(top)}° (170° 이상으로 완전히 펴기)`, clamp01((165 - top) / 25) * 20 + 5, 'hip');
+        else good('잠금(락아웃) 완료');
+        if (back > 10) add('hyperext', '위에서 허리를 뒤로 젖혀요', `꼭대기에서 상체가 뒤로 ${r0(back)}° 넘어갔어요 (똑바로 서면 끝)`, clamp01((back - 10) / 15) * 15 + 5, 'back');
+        const early = ph1.filter(x => x.s <= c.peak * 0.4);
+        if (early.length > 3) {
+          const dHip = early[0].hipY - early[early.length - 1].hipY, dSh = early[0].shY - early[early.length - 1].shY;
+          if (dHip > 0 && dHip > 1.6 * Math.max(dSh, 1)) add('hipsfirst', '엉덩이가 먼저 올라와요', `초반에 엉덩이가 어깨보다 ${(dHip / Math.max(dSh, 1)).toFixed(1)}배 빨리 올라왔어요 (가슴과 엉덩이 같이 올리기)`, 20, 'hip');
+          else good('엉덩이와 어깨가 같이 올라옴');
+        }
+        const far = pct(ph1.map(x => Math.abs(x.wristX - x.footX) / b.L), 0.9);
+        stat(`바와 발 중앙 거리 ${r0(far * 100)}%`);
+        if (far > 0.15) add('barfar', '바가 몸에서 멀어요', `손(바)이 발 중앙에서 다리 길이의 ${r0(far * 100)}%만큼 떨어졌어요 (정강이·허벅지에 붙여서)`, clamp01((far - 0.15) / 0.15) * 15 + 5, 'arm');
+        else good('바가 몸 가까이 지나감');
+        backCheck(ph1.filter(x => x.s <= c.peak * 0.6), pct(near.map(x => x.back), 0.5), '바를 들어 올리는 초반에');
+        if (ecc < 0.5) add('tempo', '내려놓을 때 떨어뜨리듯 내려요', `${ecc.toFixed(1)}초 (조절하면서 1초 이상)`, 5, null);
+        break;
+      }
+      case 'rdl': {
+        const kMin = P(okF, 'knee', 0.1), hinge = P(near, 'lean', 0.9);
+        stat(`무릎 ${r0(kMin)}° · 상체 숙임 ${r0(hinge)}°`);
+        if (kMin < 135) add('kneebend', '무릎을 너무 굽혀요', `무릎이 ${r0(kMin)}°까지 굽혀져 스쿼트처럼 됐어요 (살짝만 굽히고 엉덩이를 뒤로)`, clamp01((135 - kMin) / 30) * 20 + 5, 'knee');
+        else good('무릎 각도 유지');
+        if (hinge < 45) add('hinge', '덜 숙였어요', `상체를 ${r0(hinge)}°만 숙였어요 (햄스트링이 당길 때까지, 보통 60~80°)`, 10, 'back');
+        else good('충분히 숙임');
+        const far = pct(near.map(x => Math.abs(x.wristX - x.footX) / b.L), 0.9);
+        if (far > 0.18) add('barfar', '바가 몸에서 멀어요', `아래에서 손이 발 중앙보다 다리 길이의 ${r0(far * 100)}% 앞에 있어요 (허벅지를 타고 내려가기)`, clamp01((far - 0.18) / 0.15) * 15 + 5, 'arm');
+        const back = -pct(restish.map(x => x.lean), 0.1);
+        if (back > 10) add('hyperext', '위에서 허리를 뒤로 젖혀요', `꼭대기에서 상체가 뒤로 ${r0(back)}°`, 10, 'back');
+        backCheck(near, b.back, '숙인 지점에서');
+        tempoCheck(1.0);
+        break;
+      }
+      case 'bench': {
+        const eMin = P(okF, 'elbow', 0.1), eTop = pct(restish.map(x => x.elbow), 0.9);
+        stat(`바닥 팔꿈치 ${r0(eMin)}° · 위 팔꿈치 ${r0(eTop)}°`);
+        if (eMin > 100) add('depth', '가슴까지 안 내려와요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (바가 가슴에 닿을 때까지, 보통 90° 이하)`, clamp01((eMin - 100) / 40) * 25 + 5, 'arm');
+        else good('가동범위 충분');
+        if (eTop < 155) add('lockout', '끝까지 안 밀었어요', `위에서 팔꿈치가 ${r0(eTop)}° (끝까지 펴기)`, 10, 'arm');
+        tempoCheck(0.8);
+        break;
+      }
+      case 'ohp': {
+        const top = pct(near.map(x => b.view === 'front' ? Math.min(x.elbowL, x.elbowR) : x.elbow), 0.9);
+        stat(`꼭대기 팔꿈치 ${r0(top)}°`);
+        if (top < 160) add('lockout', '머리 위로 끝까지 안 뻗었어요', `팔꿈치가 ${r0(top)}°에서 멈췄어요 (귀 옆까지 완전히 펴기)`, clamp01((160 - top) / 30) * 20 + 5, 'arm');
+        else good('잠금(락아웃) 완료');
+        if (side) {
+          const back = -P(okF, 'lean', 0.05);
+          stat(`허리 젖힘 ${Math.max(0, r0(back))}°`);
+          if (back > 12) add('hyperext', '허리를 과하게 젖혀요', `상체가 뒤로 ${r0(back)}° 넘어갔어요 (엉덩이·배에 힘주고 갈비뼈 닫기)`, clamp01((back - 12) / 15) * 20 + 5, 'back');
+          else good('몸통 고정 좋음');
+          swingCheck(12);
+        }
+        if (front) {
+          const diff = pct(near.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
+          if (diff > 0.08) add('uneven', '좌우 높이가 달라요', `꼭대기에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
+          else good('좌우 균형 좋음');
+        }
+        const kMin = pct(ph1.map(x => Math.min(x.kneeL, x.kneeR)), 0.1);
+        if (Number.isFinite(kMin) && kMin < 155) add('legdrive', '무릎 반동을 써요', `밀어 올릴 때 무릎이 ${r0(kMin)}°까지 굽혀졌어요 (스트릭트 프레스라면 다리 고정)`, 8, 'knee');
+        tempoCheck(0.8);
+        break;
+      }
+      case 'row': {
+        const tr = P(okF, 'lean', 0.5), eMin = P(okF, 'elbow', 0.1);
+        stat(`상체 숙임 ${r0(tr)}° · 당긴 팔꿈치 ${r0(eMin)}°`);
+        if (tr < 30) add('torso_up', '상체가 너무 서 있어요', `상체가 ${r0(tr)}°만 숙여져 있어요 (45°에서 거의 수평까지 숙이기)`, clamp01((30 - tr) / 20) * 15 + 5, 'back');
+        else good('숙인 각도 좋음');
+        swingCheck(15);
+        if (eMin > 100) add('pull_rom', '덜 당겨요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (팔꿈치가 몸통 뒤까지 오게)`, clamp01((eMin - 100) / 40) * 20 + 5, 'arm');
+        else good('끝까지 당김');
+        backCheck(okF, b.back, '당기는 동안');
+        tempoCheck(0.8);
+        break;
+      }
+      case 'pulldown': {
+        const eMin = pct(near.map(x => x.elbowTop), 0.1);
+        const barH = pct(near.map(x => (x.shY - x.wristYtop) / b.armLen), 0.1); // 바닥 지점에서 손이 어깨보다 얼마나 위인지
+        const top = pct(restish.map(x => x.elbowTop), 0.9);
+        stat(`당긴 팔꿈치 ${r0(eMin)}° · 위 팔꿈치 ${r0(top)}°`);
+        if (barH > 0.3 || eMin > 90) add('pull_rom', '덜 당겨요', `바가 턱 아래(윗가슴)까지 오지 않았어요 (팔꿈치 ${r0(eMin)}°, 90° 이하까지)`, clamp01(Math.max((barH - 0.3) / 0.3, (eMin - 90) / 40)) * 20 + 5, 'arm');
+        else good('끝까지 당김');
+        if (Number.isFinite(top) && top < 150) add('rom_top', '위에서 팔을 다 안 펴요', `올라갈 때 팔꿈치가 ${r0(top)}°에서 멈췄어요 (거의 펴서 등을 늘리기)`, 10, 'arm');
+        if (side) {
+          const leanMin = P(okF, 'lean', 0.05), sw = range(okF.map(x => x.lean));
+          stat(`상체 젖힘 ${Math.max(0, r0(-leanMin))}° · 흔들림 ${r0(sw)}°`);
+          if (-leanMin > 30) add('swing', '상체를 너무 뒤로 젖혀요', `상체가 뒤로 ${r0(-leanMin)}° 넘어갔어요 (30° 이내로, 연구에서도 30°까지 사용)`, clamp01((-leanMin - 30) / 20) * 15 + 5, 'back');
+          else if (sw > 15) add('swing', '상체 반동을 써요', `당길 때 상체가 ${r0(sw)}° 흔들렸어요`, clamp01((sw - 15) / 15) * 15 + 5, 'back');
+          else good('몸통 고정 좋음');
+        }
+        if (front && b.wristYlow < b.shY + b.armLen * 0.1) { // 양손 다 위에 있을 때만 (한 팔이면 건너뜀)
+          const diff = pct(near.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
+          if (diff > 0.08) add('uneven', '좌우로 기울어요', `당긴 지점에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
+          else good('좌우 균형 좋음');
+        }
+        tempoCheck(1.0);
+        break;
+      }
+      case 'curl': {
+        const top = P(okF, 'elbowUse', 0.05), bot = pct(restish.map(x => x.elbowUse), 0.9);
+        stat(`올린 팔꿈치 ${r0(top)}° · 내린 팔꿈치 ${r0(bot)}°`);
+        if (top > 70) add('rom_top', '끝까지 안 올렸어요', `팔꿈치를 ${r0(top)}°까지만 굽혔어요 (60° 이하까지)`, clamp01((top - 70) / 40) * 15 + 5, 'arm');
+        if (bot < 150) add('rom_bottom', '끝까지 안 내렸어요', `내릴 때 팔꿈치가 ${r0(bot)}°에서 멈췄어요 (거의 펴질 때까지. 아래쪽 범위가 근력·근성장에 특히 효과적이에요)`, 10, 'arm');
+        if (top <= 70 && bot >= 150) good('가동범위 충분');
+        if (side) {
+          const drift = P(near, 'uArm', 0.9);
+          stat(`팔꿈치 앞 이동 ${r0(drift)}°`);
+          if (drift > 25) add('elbowdrift', '팔꿈치가 앞으로 나가요', `위팔이 앞으로 ${r0(drift)}° 들렸어요 (팔꿈치를 옆구리에 고정)`, clamp01((drift - 25) / 20) * 15 + 5, 'arm');
+          else good('팔꿈치 고정 좋음');
+          swingCheck(10);
+        }
+        tempoCheck(1.0);
+        break;
+      }
+      case 'raise': {
+        const aL = P(near, 'abdL', 0.9), aR = P(near, 'abdR', 0.9), a = (aL + aR) / 2;
+        stat(`팔 높이 왼 ${r0(aL)}° · 오 ${r0(aR)}°`);
+        if (a < 70) add('height', '덜 올렸어요', `팔을 ${r0(a)}°까지만 올렸어요 (어깨 높이 80~90°까지)`, clamp01((70 - a) / 30) * 20 + 5, 'arm');
+        else if (a > 100) add('height', '너무 높이 올려요', `${r0(a)}°까지 올라갔어요 (어깨 높이에서 멈추기, 90° 넘으면 어깨 충돌 위험)`, 8, 'arm'); // Kolber 2014
+        else good('높이 적당');
+        if (Math.abs(aL - aR) > 15) add('asym', '좌우 높이가 달라요', `왼쪽 ${r0(aL)}°, 오른쪽 ${r0(aR)}°`, 10, 'arm');
+        const shrug = (b.neck - P(near, 'neck', 0.1)) / b.torso;
+        if (shrug > 0.08) add('shrug', '어깨가 으쓱 올라가요', '올릴 때 어깨가 귀 쪽으로 올라갔어요 (어깨를 내리고 팔만 들기)', clamp01((shrug - 0.08) / 0.1) * 15 + 5, 'arm');
+        else good('어깨 안정');
+        swingCheck(10);
+        tempoCheck(1.0);
+        break;
+      }
+    }
+    if (b.viewMismatch) r.note = `이 종목은 ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 방향이 맞지 않아 일부 항목만 채점했어요.`;
+    const pen = r.faults.reduce((s, f) => s + f.pen, 0);
+    r.score = conf < 0.6 ? null : Math.max(0, Math.round(100 - pen));
+    if (r.score === null) r.note = '몸이 잘 안 보여서 이번 반복은 판정 보류';
+    r.faults.sort((a, b2) => b2.pen - a.pen);
+    return r;
+  }
+
+  // ---- 업로드 영상: 전체를 본 뒤 다시 세기 (시작할 때 안 멈춰도, 다 안 돌아와도 셈) ----
+  offline() {
+    const ex = this.ex, okAll = this.all.filter(f => f.ok);
+    if (okAll.length < 10) return;
+    // 종목별 '쉬는 자세' 쪽 극값: 그 근처 프레임들로 기준을 잡음
+    const key = { squat: ['hipY', 0.05], lunge: ['hipY', 0.05], deadlift: ['hipAng', 0.05], rdl: ['hipAng', 0.95], bench: ['wristY', 0.05], ohp: ['wristYavg', 0.95], row: ['wristY', 0.95], curl: ['elbowUse', 0.95], pulldown: ['wristYtop', 0.05], raise: [null, 0.05] }[this.o.exercise] || ['hipY', 0.05];
+    const val = f => key[0] ? f[key[0]] : (f.abdL + f.abdR) / 2;
+    const target = pct(okAll.map(val), key[1]);
+    const spread = range(okAll.map(val)) || 1;
+    let restF = okAll.filter(f => Math.abs(val(f) - target) < spread * 0.08);
+    if (restF.length < 5) restF = okAll.slice().sort((a, b) => Math.abs(val(a) - target) - Math.abs(val(b) - target)).slice(0, 10);
+    const keepBase = this.base;
+    this.base = null;
+    this.base = this._makeBase(restF);
+    if (keepBase && this.o.view === 'auto' && ex.views.length > 1) { this.base.view = keepBase.view; this.base.viewMismatch = keepBase.viewMismatch; }
+    // 처음부터 다시
+    this.reps = []; this.state = 'rest'; this.cur = null; this.buf = []; this.lastRestT = this.all[0].t; this.trough = undefined;
+    const frames = this.all; this.all = [];
+    const save = this._makeBase; this._makeBase = () => this.base; // 기준 고정
+    let first = true;
+    for (const f of frames) {
+      if (f.elbowL !== undefined) f.elbowUse = this.base.view === 'front' ? Math.min(f.elbowL, f.elbowR) : f.elbow;
+      this.all.push(f);
+      if (f.knee === undefined) { if (this.cur) this.cur.lost++; continue; }
+      if (first) {
+        first = false;
+        const s0 = ex.signal(f, this.base);
+        if (s0 >= ex.minPeak) { // 영상이 동작 중간(끝 지점 근처)에서 시작: 돌아오는 구간만이라도 한 번으로 셈
+          this.state = 'move'; this.trough = undefined;
+          this.cur = { tStart: f.t, fr: [], peak: s0, tPeak: f.t, lost: 0, startMover: f[ex.mover], peakMover: f[ex.mover], partial: 'start' };
+        }
+      }
+      this._track(f);
+    }
+    // 영상이 동작 중간에서 끝남: 끝 지점까지 충분히 갔으면 한 번으로 셈
+    const c = this.cur, lastF = this.all[this.all.length - 1];
+    if (this.state === 'move' && c && c.peak >= ex.minPeak && c.fr.length > 2) {
+      if (c.tail) c.fr = c.fr.slice(0, c.nMin);
+      c.tEnd = c.tail ? c.tMin : lastF.t; c.endMover = c.tail ? c.endMover : lastF[ex.mover]; c.partial = c.partial || (c.tail ? false : 'end');
+      const rep = this._scoreRep(c);
+      const ref = Math.max(0, ...this.reps.filter(r => !r.partial).slice(0, 2).map(r => r.vel));
+      rep.velLoss = ref > 0 && !rep.partial ? 1 - rep.vel / ref : 0;
+      this.reps.push(rep); this.cur = null; this.state = 'rest';
+    }
+    this._makeBase = save;
+    return this.reps;
+  }
+
+  summary() {
+    const reps = this.reps, sc = reps.map(r => r.score).filter(s => s !== null);
+    const avg = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null;
+    const cnt = {};
+    reps.forEach(r => r.faults.forEach(f => { cnt[f.key] = cnt[f.key] || { n: 0, label: f.label, key: f.key }; cnt[f.key].n++; }));
+    const issues = Object.values(cnt).sort((a, b) => b.n - a.n);
+    const maxLoss = reps.length > 1 ? Math.max(...reps.map(r => r.velLoss || 0)) : 0;
+    const firstBad = reps.find(r => (r.velLoss || 0) > 0.2);
+    return { count: reps.length, avg, issues, maxLoss, stopAt: firstBad?.n || null, view: this.base?.view, viewMismatch: this.base?.viewMismatch, quality: this.frames ? this.okFrames / this.frames : 0 };
+  }
+}
+
+const VIEW_NAME = { side: '옆(측면)', front: '앞(정면)', diag: '사선' };
+
+const HOMEWORK = {
+  valgus: { title: '무릎 안쪽 무너짐', items: ['미니밴드 스쿼트 12회×3: 밴드를 밖으로 밀면서 앉기', '클램쉘 15회×3 (양쪽)', '큐: "무릎은 두 번째 발가락 방향으로"'] },
+  depth: { title: '가동범위(깊이) 부족', items: ['무게를 10~20% 줄이고 끝 지점에서 1초 멈추기', '스쿼트·런지: 벽 무릎 닿기 발목 스트레칭 30초×3', '벤치: 바가 가슴에 살짝 닿을 때까지 내리기'] },
+  trunk: { title: '상체 과다 숙임', items: ['고블릿 스쿼트 10회×3: 무게를 가슴 앞에 들기', '3초 내려가는 템포 연습', '큐: "가슴 로고가 정면을 보게"'] },
+  heel: { title: '뒤꿈치 들림', items: ['벽 무릎 닿기 발목 스트레칭 30초×3', '큐: "발바닥 세 점으로 바닥 누르기"'] },
+  shift: { title: '좌우 치우침', items: ['스플릿 스쿼트 약한 쪽부터 10회×3', '정면 영상으로 좌우 확인', '한쪽 통증이 있으면 전문가 상담'] },
+  tempo: { title: '너무 빠른 동작', items: ['툭 떨어뜨리지 말고 최소 1초, 가능하면 2~3초 세며 내리기', '무게 10~20% 줄이고 속도 조절 연습'] },
+  lockout: { title: '끝까지 펴지 않음', items: ['꼭대기에서 1초 멈추고 완전히 펴기', '데드리프트: 엉덩이를 조이며 마무리'] },
+  hyperext: { title: '허리 과신전', items: ['데드버그 10회×3 (배에 힘주는 연습)', '큐: "갈비뼈 닫고 엉덩이 조이기"', '똑바로 서면 끝, 뒤로 젖히지 않기'] },
+  hipsfirst: { title: '엉덩이가 먼저 올라옴', items: ['준비 자세에서 바를 당겨 몸을 팽팽하게 만든 뒤 출발', '큐: "바닥을 다리로 밀어내기"', '무릎 높이에서 1초 멈추는 일시정지 데드리프트'] },
+  barfar: { title: '바가 몸에서 멂', items: ['큐: "바가 정강이·허벅지를 스치듯이"', '큐: "겨드랑이로 바를 몸 쪽으로 누르기"'] },
+  kneebend: { title: '무릎 과다 굽힘', items: ['벽 힙힌지: 엉덩이로 벽 터치 10회×3', '큐: "무릎은 살짝, 엉덩이는 뒤로"'] },
+  hinge: { title: '힙힌지 부족', items: ['햄스트링 스트레칭 30초×3', '막대를 등에 대고 힙힌지 연습 10회×3'] },
+  swing: { title: '상체 반동', items: ['무게를 줄이고 벽에 등 대고 하기', '큐: "몸통은 고정, 움직이는 건 팔만"'] },
+  elbowdrift: { title: '팔꿈치 앞 이동', items: ['벽에 등과 팔꿈치 대고 컬', '프리처 컬로 팔꿈치 고정 감각 익히기'] },
+  rom_top: { title: '덜 올림', items: ['무게를 줄이고 끝까지 굽혀 1초 쥐어짜기'] },
+  rom_drop: { title: '가동범위가 줄어듦', items: ['가동범위가 줄기 시작하면 그 세트는 거기서 마무리', '무게를 줄여서 마지막 반복까지 같은 깊이·같은 높이로'] },
+  rom_bottom: { title: '덜 내림', items: ['팔이 거의 펴질 때까지 천천히 내리기', '팔을 편 쪽(아래쪽) 범위 훈련이 근력·근성장에 더 효과적이었어요 (Pedrosa 2023)'] },
+  shrug: { title: '어깨 으쓱', items: ['큐: "어깨를 내리고 팔만 들기"', '무게를 줄이고 어깨 높이에서 멈추기'] },
+  height: { title: '팔 높이', items: ['어깨 높이(바닥과 평행)에서 멈추기', '거울 앞에서 높이 확인'] },
+  asym: { title: '좌우 높이 차이', items: ['한 팔씩 따로 해서 약한 쪽 감각 익히기', '정면 영상으로 다시 확인'] },
+  torso_up: { title: '상체가 서 있음', items: ['상체를 45°에서 거의 수평까지 숙이고 고정', '체스트 서포티드 로우로 각도 익히기'] },
+  pull_rom: { title: '덜 당김', items: ['당긴 뒤 1초 멈추고 날개뼈 모으기', '팔꿈치를 엉덩이 쪽으로 당기기'] },
+  uneven: { title: '좌우 높이 차이', items: ['덤벨 한 팔 프레스로 약한 쪽 따로 연습', '정면 영상으로 다시 확인'] },
+  backround: { title: '허리 말림', items: ['허리가 말리기 직전 깊이까지만 내려가기 (박스로 깊이 제한)', '버드독 10회×3, 데드버그 10회×3 (허리 중립 유지 연습)', '고관절 가동성: 90/90 스트레칭 30초×3', '통증이 있으면 무게를 줄이고 전문가 상담'] },
+  legdrive: { title: '무릎 반동', items: ['엉덩이·허벅지에 힘주고 다리 고정', '반동을 쓸 거면 푸시프레스로 따로 기록'] },
+};
+
+// ---------- 근거 기반 코치 체크 (2026-12-19 사용자 요청: 근거 정보를 코치 피드백에 반영) ----------
+// m: true = 영상으로 재서 점수에 반영, false = 영상으로 잴 수 없어 직접 확인할 것
+// 출처는 프로젝트의 "운동 자세 근거 자료 정리" 문서
+const TIPS = {
+  _all: [
+    { m: true, t: '내리는 구간은 최소 1초, 가능하면 2~3초. 한 번 반복 전체 2~8초면 근성장에 충분해요 (ACSM 2009, Schoenfeld 2015)' },
+    { m: true, t: '올라오는 속도가 첫 반복보다 20% 넘게 느려지면 세트를 끝내도 효과는 같아요 (Pareja-Blanco 2020)' },
+  ],
+  squat: [
+    { m: true, t: '허벅지가 바닥과 평행할 때까지. 더 깊이 내려가도 괜찮아요. 무릎 통증이 있으면 중간 깊이까지만 (NSCA, Straub & Powers 2024)' },
+    { m: true, t: '옆에서 보면 상체와 정강이가 평행하게 (Myer 2014)' },
+    { m: true, t: '앞에서 보면 무릎이 안쪽 복사뼈 선 안으로 들어오지 않게 (Myer 2014)' },
+    { m: false, t: '발끝은 보통 15~20°, 넓게 서면 30~45°. 45° 넘으면 균형이 나빠져요 (Stronger by Science)' },
+  ],
+  lunge: [
+    { m: true, t: '앞무릎이 90° 안팎까지. 보폭을 다리 길이만큼 두면 자연스럽게 맞아요 (Song 2023, NSCA)' },
+    { m: false, t: '보폭이 길면 엉덩이, 짧으면 허벅지 앞에 더 힘이 실려요. 양발은 골반 너비로 (Song 2023, NSCA)' },
+  ],
+  deadlift: [
+    { m: true, t: '바는 정강이에 붙여 발 중앙 위로. 엉덩이와 어깨가 같이 올라오게 (NSCA, 스타팅 스트렝스)' },
+    { m: false, t: '발 폭은 골반 너비(약 30cm), 발끝은 약 15° 바깥 (Escamilla 2000)' },
+    { m: false, t: '출발 전 어깨는 바 바로 위나 살짝 앞에 (NSCA)' },
+  ],
+  rdl: [
+    { m: true, t: '무릎은 15~35° 정도만 굽히고 고정, 엉덩이를 뒤로 (Lee 2018)' },
+    { m: true, t: '바는 무릎 바로 아래~정강이 중간까지, 허리가 말리기 직전에 멈추기 (NSCA, ACE)' },
+  ],
+  bench: [
+    { m: true, t: '바가 가슴에 닿을 때까지 내리고 끝까지 밀기 (NSCA)' },
+    { m: false, t: '그립은 어깨너비의 1.5배 안쪽, 날개뼈는 모으기. 어깨 부담이 줄어요 (Noteboom 2024)' },
+    { m: false, t: '바가 닿는 곳은 젖꼭지 바로 아래~명치 아래 2~3cm (NSCA, Stronger by Science)' },
+  ],
+  ohp: [
+    { m: true, t: '꼭대기에서 위팔이 귀 옆, 바는 머리 바로 위에서 팔을 끝까지 펴기 (CSCCa)' },
+    { m: true, t: '허리는 자연스러운 아치까지만, 과하게 젖히지 않기 (CSCCa)' },
+    { m: false, t: '바가 이마를 지나면 머리를 앞으로 밀어 넣어 바를 몸 쪽으로 (PowerliftingTechnique)' },
+  ],
+  row: [
+    { m: true, t: '상체는 45°에서 거의 수평까지 숙이고 등은 곧게 (NSCA)' },
+    { m: false, t: '바벨 로우는 허리 부담이 큰 편(케이블 로우의 약 1.5배). 허리가 약하면 케이블·인버티드 로우로 (Fenwick 2009)' },
+  ],
+  pulldown: [
+    { m: true, t: '상체는 30° 이내로만 젖히고 몸통 고정 (NSCA, 2025 EMG 연구)' },
+    { m: true, t: '바는 턱 아래~윗가슴까지, 목 뒤로 당기지 않기 (NSCA, NASM)' },
+    { m: false, t: '그립 폭과 손 방향은 광배 자극에 큰 차이가 없어요. 편한 그립을 쓰세요 (2025 EMG 연구)' },
+  ],
+  curl: [
+    { m: true, t: '팔을 거의 다 펴는 아래쪽 범위가 근력·근성장에 특히 효과적이에요 (Pedrosa 2023)' },
+    { m: true, t: '팔꿈치는 옆구리에 고정, 몸 반동 없이 (NSCA)' },
+  ],
+  raise: [
+    { m: true, t: '팔은 어깨 높이(90°) 근처에서 멈추기. 90° 넘게 올리면 어깨 충돌과 관련 있어요 (Kolber 2014)' },
+    { m: false, t: '엄지가 앞을 보는 중립 손 방향이 측면 삼각근을 가장 많이 써요 (Coratella 2020)' },
+  ],
+};
+
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const once = (el, ev) => new Promise(r => el.addEventListener(ev, r, { once: true }));
+const video = $('vid'), cv = $('cv'), ctx = cv.getContext('2d');
+const MP_VER = '0.10.21';
+const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const CDN_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
+
+let landmarker = null, loading = null;
+let frames = [], reps = [], analyzer = null, mode = 'idle', live = false, stream = null, playing = false, busy = false;
+let lastTs = 0, tsOff = 0; // 관절 인식기는 시간값이 계속 커져야 함 → 새 영상·카메라마다 앞 시간에 이어서 증가
+
+const opts = () => ({ exercise: $('exercise').value, heightCm: +$('height').value || 170, view: $('view').value, depthGoal: $('goal').value });
+const EXN = () => EXERCISES[$('exercise').value] || EXERCISES.squat;
+const status = (t, kind = '') => { const s = $('status'); s.textContent = t; s.dataset.kind = kind; };
+
+// ---------- 모델 불러오기 (폴더 안 파일 우선, 안 되면 인터넷 CDN) ----------
+let cpuOnly = false, safeMode = false, noBack = false; // safeMode: 메모리 아끼는 모드(CPU, 허리 윤곽 끔, 작은 화면)
+async function toCPU() {
+  // 그래픽(WebGL) 가속이 안 되는 컴퓨터면 CPU로 다시 만들기
+  cpuOnly = true; try { landmarker?.close(); } catch { }
+  landmarker = null; loading = null;
+  return getLandmarker();
+}
+async function detectSafe(src, ms) {
+  try { return detect(src, ms); }
+  catch (e) { if (cpuOnly) throw e; console.warn('GPU 실패, CPU로 전환', e); await toCPU(); return detect(src, ms); }
+}
+async function getLandmarker() {
+  if (landmarker) return landmarker;
+  if (loading) return loading;
+  loading = (async () => {
+    status('AI 모델 불러오는 중… (처음 한 번, 약 20MB)');
+    let mod, base, model;
+    try {
+      mod = await import('./mp/vision_bundle.mjs');
+      const b64 = (await import('./mp/pose_full_model.js')).default;
+      // 20MB를 한 번에 풀면 화면이 멈춰서(앱이 '응답 없음'으로 꺼짐) 비동기로 풂
+      const clean = b64.replace(/=+$/, ''), buf = new Uint8Array(Math.floor(clean.length * 3 / 4));
+      for (let o = 0, p = 0; o < b64.length; o += 1 << 20) { // 1MB씩 풀고 쉬기
+        const bin = atob(b64.slice(o, o + (1 << 20)));
+        for (let i = 0; i < bin.length; i++) buf[p++] = bin.charCodeAt(i);
+        status(`AI 모델 불러오는 중… ${Math.round(o / b64.length * 100)}%`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+      base = new URL('./mp', location.href).href; model = { modelAssetBuffer: buf };
+    } catch {
+      mod = await import(`${CDN}/vision_bundle.mjs`);
+      base = `${CDN}/wasm`; model = { modelAssetPath: CDN_MODEL };
+    }
+    const fs = await mod.FilesetResolver.forVisionTasks(base);
+    let err;
+    for (const delegate of cpuOnly ? ['CPU'] : ['GPU', 'CPU']) {
+      try {
+        landmarker = await mod.PoseLandmarker.createFromOptions(fs, {
+          baseOptions: { ...model, delegate }, runningMode: 'VIDEO', numPoses: 1,
+          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: !safeMode && delegate === 'GPU', // CPU+윤곽은 엔진이 멈춤(Aborted)
+        });
+        return landmarker;
+      } catch (e) { err = e; }
+    }
+    throw err;
+  })();
+  try { return await loading; } catch (e) { loading = null; status('AI 모델을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', 'bad'); throw e; }
+}
+const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d', { willReadFrequently: true });
+const BACK_EX = ['squat', 'lunge', 'deadlift', 'rdl', 'row'];
+// 몸 윤곽(실루엣)에서 허리 라인 뽑기: 고관절→어깨 축에서 등 쪽으로 윤곽 끝까지 거리를 재고,
+// 양 끝을 이은 직선보다 바깥으로 튀어나온 정도(몸통 길이 대비)를 '허리 말림 값'으로 씀
+const dbg = { masks: 0, ok: 0, nul: 0, zero: 0 };
+function backShape(a, mw, mh, lm) {
+  const near = (lm[23].visibility + lm[11].visibility) >= (lm[24].visibility + lm[12].visibility);
+  const [S, Hh, Ear] = near ? [11, 23, 7] : [12, 24, 8];
+  const facing = Math.sign(lm[0].x - lm[Ear].x) || 1;
+  const sx = lm[S].x * mw, sy = lm[S].y * mh, hx = lm[Hh].x * mw, hy = lm[Hh].y * mh;
+  const ax = sx - hx, ay = sy - hy, len = Math.hypot(ax, ay);
+  if (len < 25) return null;
+  let nx = ay / len, ny = -ax / len;
+  if (Math.sign(nx) === facing) { nx = -nx; ny = -ny; } // 등 쪽(바라보는 반대쪽)
+  const at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= mw || yi >= mh ? 0 : a[yi * mw + xi]; };
+  const pts = [];
+  for (let t = 0.1; t <= 0.621; t += 0.04) {
+    const px = hx + ax * t, py = hy + ay * t;
+    if (at(px, py) < 0.5) return null;
+    let d = 0;
+    while (d < len * 0.7 && at(px + nx * d, py + ny * d) >= 0.5) d++;
+    if (d >= len * 0.7) return null;
+    pts.push({ x: (px + nx * d) / mw, y: (py + ny * d) / mh, d });
+  }
+  const d0 = pts[0].d, dN = pts[pts.length - 1].d;
+  let dev = -Infinity;
+  pts.forEach((p, i) => { if (i && i < pts.length - 1) dev = Math.max(dev, p.d - (d0 + (dN - d0) * i / (pts.length - 1))); });
+  return { v: dev / len, pts: pts.map(p => [p.x, p.y]) };
+}
+function detect(src, ms) {
+  ms += tsOff;
+  if (ms <= lastTs) ms = lastTs + 1;
+  lastTs = ms;
+  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 720) / Math.max(w, h));
+  if (!w || !h) return { lm: null, back: null, contour: null }; // 화면이 아직 안 그려진 프레임은 건너뜀 (0px를 넣으면 AI가 멈춤)
+  scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
+  sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
+  const input = cpuOnly ? sctx.getImageData(0, 0, scratch.width, scratch.height) : scratch;
+  const out = { lm: null, back: null, contour: null };
+  const wantBack = !noBack && BACK_EX.includes($('exercise').value);
+  landmarker.detectForVideo(input, ms, res => {
+    out.lm = res.landmarks?.[0] || null;
+    const m = res.segmentationMasks?.[0];
+    if (out.lm && m && wantBack) {
+      try {
+        const arr = m.getAsFloat32Array();
+        // 그래픽 가속에서 윤곽이 비어 오는 컴퓨터가 있음 → 감지해서 CPU로 전환
+        const hx = Math.round((out.lm[23].x + out.lm[24].x + out.lm[11].x + out.lm[12].x) / 4 * m.width), hy = Math.round((out.lm[23].y + out.lm[24].y + out.lm[11].y + out.lm[12].y) / 4 * m.height);
+        if (!(arr[hy * m.width + hx] > 0)) dbg.zero++;
+        const b = backShape(arr, m.width, m.height, out.lm);
+        if (b) { out.back = b.v; out.contour = b.pts; dbg.ok++; } else dbg.nul++;
+      } catch (e) { dbg.nul++; }
+    }
+  });
+  return out;
+}
+
+// ---------- 백그라운드 AI (워커): 영상 분석은 여기서 → 화면이 멈추지 않음 ----------
+let wk = null, wkReady = null, wkSeq = 0, wkFailed = false; const wkWait = new Map();
+function wkCall(msg, transfer = []) {
+  return new Promise((res, rej) => { const id = ++wkSeq; wkWait.set(id, { res, rej }); wk.postMessage({ ...msg, id }, transfer); });
+}
+function wkKill() {
+  try { wk?.terminate(); } catch { }
+  wk = null; wkReady = null;
+  for (const p of wkWait.values()) p.rej(new Error('worker stopped'));
+  wkWait.clear();
+}
+async function getWorker() {
+  if (wkFailed || typeof Worker === 'undefined') return null;
+  if (!wkReady) wkReady = (async () => {
+    wk = new Worker(new URL('./mp/pose_worker.js', location.href).href);
+    wk.onmessage = e => { const p = wkWait.get(e.data.id); if (!p) return; wkWait.delete(e.data.id); e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data); };
+    wk.onerror = e => { e.preventDefault?.(); const err = new Error('worker error: ' + (e.message || '')); for (const p of wkWait.values()) p.rej(err); wkWait.clear(); };
+    status('AI 모델 불러오는 중… (처음 한 번, 약 20MB)');
+    const r = await Promise.race([wkCall({ type: 'init', cpuOnly, masks: !safeMode }), new Promise((_, rej) => setTimeout(() => rej(new Error('worker timeout')), 120000))]);
+    console.log('AI 워커 준비', r.delegate);
+    return wk;
+  })();
+  try { return await wkReady; }
+  catch (e) {
+    console.warn('워커 실패', e); wkKill();
+    if (/abort/i.test(String(e.message))) throw e; // 메모리 문제는 위에서 가벼운 모드로 다시
+    wkFailed = true; return null; // 워커를 못 쓰는 환경이면 예전 방식으로
+  }
+}
+async function detectW(src, ms) {
+  ms += tsOff;
+  if (ms <= lastTs) ms = lastTs + 1;
+  lastTs = ms;
+  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 720) / Math.max(w, h));
+  if (!w || !h) return { lm: null, back: null, contour: null };
+  scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
+  sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
+  const bmp = await createImageBitmap(scratch);
+  const r = await wkCall({ type: 'detect', bmp, ms, wantBack: !noBack && BACK_EX.includes($('exercise').value) }, [bmp]);
+  dbg.zero += r.zero; dbg.ok += r.ok; dbg.nul += r.nul;
+  return r;
+}
+async function warmUp() {
+  // 페이지 열 때 미리 준비 (워커가 안 되면 예전 방식)
+  const w = await getWorker().catch(() => null);
+  if (!w) await getLandmarker();
+}
+
+// ---------- 그리기 ----------
+const FAULT_BONES = {
+  kneeL: [[23, 25], [25, 27]], kneeR: [[24, 26], [26, 28]], kneeLR: [[23, 25], [25, 27], [24, 26], [26, 28]],
+  back: [[11, 23], [12, 24]], hip: [[23, 24], [23, 25], [24, 26]], arm: [[11, 13], [13, 15], [12, 14], [14, 16]], heel: [[27, 29], [28, 30], [29, 31], [30, 32]], knee: [[23, 25], [25, 27], [24, 26], [26, 28]],
+};
+function activeRep(t) {
+  // 지금 시간에 진행 중인 반복, 또는 방금 끝난 반복
+  return reps.find(r => t >= r.tStart && t <= r.tEnd + 0.6) || null;
+}
+function drawOverlay(t, lm, info, contour) {
+  const W = cv.width, H = cv.height, u = Math.max(W, H) / 720;
+  if (lm) {
+    const P = i => [lm[i].x * W, lm[i].y * H];
+    const rep = activeRep(t);
+    const bad = new Set();
+    if (rep) rep.faults.forEach(f => { (FAULT_BONES[f.joint] || []).forEach(b => bad.add(b.join('-'))); if (f.key === 'backround') bad.add('backround'); });
+    ctx.lineCap = 'round';
+    for (const [a, b] of BONES) {
+      if ((lm[a].visibility ?? 1) < 0.3 || (lm[b].visibility ?? 1) < 0.3) continue;
+      const isBad = bad.has(`${a}-${b}`);
+      ctx.strokeStyle = isBad ? '#ff3b30' : 'rgba(60,230,255,.95)';
+      ctx.lineWidth = (isBad ? 7 : 5) * u;
+      ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
+    }
+    if (contour && contour.length > 2) { // 허리 라인
+      ctx.strokeStyle = bad.has('backround') ? '#ff3b30' : '#ffd23c'; ctx.lineWidth = 4 * u; ctx.setLineDash([8 * u, 6 * u]);
+      ctx.beginPath(); contour.forEach(([x, y], i) => i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(...P(i), 5 * u, 0, 7); ctx.fill();
+    }
+    // 각도 표시
+    if (info && info.knee) {
+      ctx.font = `700 ${18 * u}px "Noto Sans KR",sans-serif`;
+      const label = (txt, x, y, c = '#fff') => {
+        const w = ctx.measureText(txt).width + 12 * u;
+        ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x, y - 18 * u, w, 26 * u);
+        ctx.fillStyle = c; ctx.fillText(txt, x + 6 * u, y + 1 * u);
+      };
+      const view = analyzer?.base?.view, exk = analyzer?.o?.exercise;
+      const L = info.side === 'R' ? { K: 26, H: 24, E: 14 } : { K: 25, H: 23, E: 13 };
+      if (exk === 'raise') {
+        label(`${Math.round(info.abdL)}°`, P(11)[0] + 14 * u, P(11)[1] - 10 * u);
+        label(`${Math.round(info.abdR)}°`, P(12)[0] - 64 * u, P(12)[1] - 10 * u);
+      } else if (['bench', 'ohp', 'row', 'curl', 'pulldown'].includes(exk)) {
+        if (view === 'front') {
+          label(`${Math.round(info.elbowL)}°`, P(13)[0] + 14 * u, P(13)[1]);
+          label(`${Math.round(info.elbowR)}°`, P(14)[0] - 64 * u, P(14)[1]);
+        } else {
+          label(`팔꿈치 ${Math.round(info.elbow)}°`, P(L.E)[0] + 14 * u, P(L.E)[1]);
+          if (exk !== 'bench') label(`상체 ${Math.round(info.lean)}°`, P(L.H)[0] + 14 * u, P(L.H)[1]);
+        }
+      } else if (view === 'front') {
+        label(`${Math.round(info.valL - (analyzer.base.valL || 0))}°`, P(25)[0] + 14 * u, P(25)[1]);
+        label(`${Math.round(info.valR - (analyzer.base.valR || 0))}°`, P(26)[0] - 64 * u, P(26)[1]);
+      } else {
+        label(`무릎 ${Math.round(info.knee)}°`, P(L.K)[0] + 14 * u, P(L.K)[1]);
+        label(`고관절 ${Math.round(info.hipAng)}°`, P(L.H)[0] + 14 * u, P(L.H)[1]);
+      }
+    }
+  }
+  // HUD
+  const done = reps.filter(r => r.tEnd <= t);
+  const last = done[done.length - 1];
+  const pad = 14 * u;
+  ctx.fillStyle = 'rgba(10,10,12,.72)';
+  ctx.fillRect(pad, pad, 210 * u, last ? 108 * u : 62 * u);
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${36 * u}px "Noto Sans KR",sans-serif`;
+  ctx.fillText(`${done.length}회`, pad + 14 * u, pad + 44 * u);
+  if (last) {
+    ctx.font = `700 ${17 * u}px "Noto Sans KR",sans-serif`;
+    ctx.fillStyle = '#ccc';
+    ctx.fillText(`속도 ${last.vel.toFixed(2)} m/s`, pad + 14 * u, pad + 72 * u);
+    ctx.fillText(last.faults[0] ? last.faults[0].label : '좋은 반복', pad + 14 * u, pad + 96 * u);
+    ctx.font = `900 ${36 * u}px "Noto Sans KR",sans-serif`;
+    ctx.fillStyle = scoreColor(last.score);
+    ctx.textAlign = 'right'; ctx.fillText(last.score ?? '–', pad + 196 * u, pad + 44 * u); ctx.textAlign = 'left';
+    // 반복 끝난 직후 큰 점수
+    const since = t - last.tEnd;
+    if (since >= 0 && since < 1.2) {
+      ctx.globalAlpha = 1 - since / 1.2;
+      ctx.font = `900 ${110 * u}px "Noto Sans KR",sans-serif`;
+      ctx.textAlign = 'center'; ctx.lineWidth = 8 * u; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+      const txt = last.score === null ? '보류' : `${last.score}점`;
+      ctx.strokeText(txt, W / 2, H * 0.2); ctx.fillStyle = scoreColor(last.score); ctx.fillText(txt, W / 2, H * 0.2);
+      ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+  }
+}
+const scoreColor = s => s === null || s === undefined ? '#bbb' : s >= 85 ? '#3ce6ff' : s >= 70 ? '#ffd23c' : '#ff5a4a';
+const scoreInk = s => s === null || s === undefined ? '#8a776d' : s >= 85 ? '#2f9a6c' : s >= 70 ? '#d18a00' : '#e2575b';
+
+function fitCanvas(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+function frameAt(t) {
+  let lo = 0, hi = frames.length - 1;
+  if (hi < 0) return null;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= t + 0.001) lo = m; else hi = m - 1; }
+  return frames[lo];
+}
+function render(t) {
+  ctx.drawImage(video, 0, 0, cv.width, cv.height);
+  const fr = frameAt(t);
+  drawOverlay(t, fr?.lm, fr?.f, fr?.contour);
+}
+
+
+// ---------- 영상 열기 (안 열리면 호환 형식으로 변환) ----------
+async function loadVideo(blob) {
+  video.srcObject = null;
+  video.muted = true; video.playsInline = true;
+  video.src = URL.createObjectURL(blob);
+  const ok = await new Promise(res => {
+    const good = () => { done(); res(true); }, bad = () => { done(); res(false); };
+    const done = () => { video.removeEventListener('loadeddata', good); video.removeEventListener('error', bad); clearTimeout(tm); };
+    const tm = setTimeout(bad, 15000);
+    video.addEventListener('loadeddata', good); video.addEventListener('error', bad);
+  });
+  if (!ok) return false;
+  try { await Promise.race([video.play(), new Promise(r => setTimeout(r, 2000))]); video.pause(); } catch { }
+  return video.videoWidth > 0;
+}
+async function convertVideo(file) {
+  let ff;
+  try {
+    status('갤럭시·아이폰 고효율(HEVC) 영상이라 이 컴퓨터에서 바로 안 열려요. 호환 형식으로 바꾸는 중… (처음엔 변환 도구 32MB를 받아요)');
+    const { FFmpeg } = await import('./ff/index.js');
+    ff = new FFmpeg();
+    ff.on('progress', ({ progress }) => {
+      const p = Math.max(0, Math.min(1, progress || 0));
+      $('bar').style.width = `${p * 100}%`;
+      status(`영상 변환 중… ${Math.round(p * 100)}% (영상 길이에 따라 1~3분)`);
+    });
+    const abs = f => new URL(f, location.href).href;
+    await ff.load({ coreURL: abs('./ff/ffmpeg-core.js'), wasmURL: abs('./ff/ffmpeg-core.wasm') });
+    await ff.writeFile('in', new Uint8Array(await file.arrayBuffer()));
+    const code = await ff.exec(['-i', 'in', '-an', '-vf', 'scale=w=720:h=720:force_original_aspect_ratio=increase,scale=trunc(iw/2)*2:trunc(ih/2)*2', '-r', '30', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'out.mp4']);
+    if (code !== 0) throw new Error('ffmpeg ' + code);
+    const data = await ff.readFile('out.mp4');
+    $('bar').style.width = '0';
+    return new Blob([data], { type: 'video/mp4' });
+  } catch (e) {
+    console.warn('convert failed', e);
+    return null;
+  } finally { try { ff?.terminate(); } catch { } }
+}
+
+// 재생하면서 장면이 나올 때마다 → 1/fps 간격마다 잠깐 멈추고 관절 인식 (순서대로 읽어서 빠름)
+function sequential(onFrame, fps, dur) {
+  return new Promise(async (resolve) => {
+    let last = -1, done = false, stall = 0;
+    const finish = v => { if (done) return; done = true; clearTimeout(stall); video.removeEventListener('ended', onEnd); video.pause(); resolve(v); };
+    const watch = () => { clearTimeout(stall); stall = setTimeout(() => finish('stall'), 5000); };
+    let working = false;
+    const onEnd = () => { if (!working) finish('ok'); };
+    const cb = async (now, md) => {
+      if (done) return;
+      const t = md && Number.isFinite(md.mediaTime) ? md.mediaTime : video.currentTime;
+      if (t - last >= 1 / fps - 0.005) {
+        video.pause(); clearTimeout(stall); working = true; last = t;
+        try { await onFrame(t); }
+        catch (e) { if (e?.message === 'nobody') return finish('nobody'); if (/abort/i.test(String(e?.message || e))) { done = true; return resolve(Promise.reject(e)); } console.warn(e); }
+        working = false;
+        if (video.ended || t >= dur - 0.06) return finish('ok');
+      }
+      watch();
+      video.requestVideoFrameCallback(cb);
+      if (video.paused) video.play().catch(() => finish('noseq'));
+    };
+    try {
+      video.playbackRate = 1; video.currentTime = 0; await once(video, 'seeked');
+      video.addEventListener('ended', onEnd);
+      video.requestVideoFrameCallback(cb); watch();
+      await video.play();
+    } catch { finish('noseq'); }
+  });
+}
+
+// ---------- 영상 업로드 분석 ----------
+async function analyzeFile(file, retry = false) {
+  if (busy) return;
+  let again = false;
+  stopCam();
+  busy = true; mode = 'video';
+  $('stage').classList.add('on'); $('results').hidden = true; $('player').hidden = true;
+  try {
+    status('영상 여는 중…');
+    if (!(await loadVideo(file))) {
+      const conv = await convertVideo(file);
+      if (!conv || !(await loadVideo(conv))) throw new Error('decode');
+    }
+    fitCanvas(video.videoWidth, video.videoHeight);
+    status('AI 모델 준비 중…');
+    let useW = await getWorker();
+    if (!useW) await getLandmarker();
+    status('분석 시작…');
+    analyzer = new MoveAnalyzer(opts());
+    frames = []; reps = []; tsOff = lastTs + 1000; Object.assign(dbg, { ok: 0, nul: 0, zero: 0 });
+    const dur = video.duration, fps = dur > 60 ? 12 : 20, n = Math.max(1, Math.floor(dur * fps));
+    const t0 = performance.now();
+    let i = 0;
+    const onFrame = async (t) => {
+      const { lm, back, contour } = useW ? await detectW(video, Math.round(t * 1000) + 1) : await detectSafe(video, Math.round(t * 1000) + 1);
+      if (i < 30 && !cpuOnly && dbg.zero >= 5 && dbg.ok === 0) {
+        noBack = true; dbg.zero = 0; // 이 컴퓨터는 윤곽이 비어 옴 → 허리 참고만 끄고 계속 (CPU로 바꾸면 엔진이 멈춤)
+      }
+      const rep = analyzer.push({ t, lm, W: cv.width, H: cv.height, back });
+      frames.push({ t, lm, contour, f: analyzer.lastFrame && { ...analyzer.lastFrame } });
+      if (rep) reps.push(rep);
+      render(t);
+      if (t >= 4 && !frames.some(f => f.lm)) throw new Error('nobody');
+      if (i++ % 3 === 0) {
+        status(`분석 중… ${Math.min(99, Math.round(t / dur * 100))}%  (${reps.length}회 감지)`);
+        $('bar').style.width = `${t / dur * 100}%`;
+      }
+    };
+    // 영상을 순서대로 재생하면서 필요한 장면(1초 20장)만 잠깐 멈춰 읽기. 예전처럼 장면마다 건너뛰면(되감기) 휴대폰 영상은 매우 느림
+    const res = 'requestVideoFrameCallback' in video ? await sequential(onFrame, fps, dur) : 'noseq';
+    if (res === 'nobody') throw new Error('nobody');
+    if (res !== 'ok' && res !== 'stall' || frames.length < n * 0.5) { // 안 되는 브라우저면 예전 방식(건너뛰기)
+      analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000; i = 0;
+      for (let k = 0; k <= n; k++) {
+        const t = Math.min(k / fps, dur - 0.01);
+        video.currentTime = t; await once(video, 'seeked');
+        await onFrame(t);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    console.log('분석 시간', ((performance.now() - t0) / 1000).toFixed(1) + '초', frames.length + '장');
+    $('bar').style.width = '0';
+    try { analyzer.offline(); reps = analyzer.reps.slice(); } catch (e) { console.warn('재분석 실패', e); }
+    showResults();
+    status(reps.length ? `분석 완료 · ${reps.length}회. 재생하거나 아래 반복 카드를 눌러 보세요.` : '분석은 끝났지만 반복 동작을 찾지 못했어요. 종목 선택과 시작 자세(2초 멈춤)를 확인해 주세요.', reps.length ? 'good' : 'bad');
+    $('player').hidden = false;
+    video.currentTime = 0; await once(video, 'seeked'); render(0);
+  } catch (e) {
+    console.error(e);
+    if (!retry && /abort/i.test(String(e?.message || e))) {
+      // AI 엔진이 메모리 부족 등으로 멈춤 → 가벼운 모드로 새로 만들어 한 번 더
+      safeMode = true; cpuOnly = true; wkKill(); try { landmarker?.close(); } catch { }
+      landmarker = null; loading = null; again = true;
+      status('컴퓨터 메모리가 부족해서 가벼운 모드로 다시 분석할게요…');
+      return;
+    }
+    $('stage').classList.remove('on');
+    status(e.message === 'nobody' ? `처음 4초 동안 사람 몸이 안 보여서 분석을 멈췄어요. ${EXN().feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 화면에 다 나오게, 2~3걸음 떨어져서 찍어 주세요.` : e.message === 'decode' ? '이 영상은 열 수 없었어요. 해결: ① 영상을 카톡 "나와의 채팅"으로 보낸 뒤 받아서 올리기(호환 형식으로 바뀌어요) ② 갤럭시 카메라 설정 > 고급 동영상 옵션 > "고효율 동영상" 끄고 다시 찍기 ③ 폰 브라우저에서 이 화면을 열어 바로 올리기' : `분석 중 오류: ${e.message || e}`, 'bad');
+  } finally { busy = false; if (again) setTimeout(() => analyzeFile(file, true), 50); }
+}
+
+// ---------- 재생 ----------
+function loop() {
+  if (!playing) return;
+  render(video.currentTime);
+  $('seek').value = video.currentTime / (video.duration || 1) * 1000;
+  if (video.ended) { playing = false; $('play').textContent = '▶ 재생'; return; }
+  requestAnimationFrame(loop);
+}
+async function play(from) {
+  if (mode !== 'video' || busy) return;
+  if (from !== undefined) { video.currentTime = from; await once(video, 'seeked'); }
+  video.playbackRate = +$('rate').value;
+  await video.play(); playing = true; $('play').textContent = '❚❚ 멈춤'; loop();
+}
+function pause() { video.pause(); playing = false; $('play').textContent = '▶ 재생'; render(video.currentTime); }
+
+// ---------- 분석 영상 저장 ----------
+async function exportVideo() {
+  if (mode !== 'video' || busy || !cv.captureStream || !window.MediaRecorder) { status('이 브라우저에서는 영상 저장이 안 돼요. 화면 녹화를 이용해 주세요.', 'bad'); return; }
+  busy = true; pause();
+  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: type, videoBitsPerSecond: 6e6 });
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const stopped = new Promise(r => rec.onstop = r);
+  video.currentTime = 0; await once(video, 'seeked');
+  video.playbackRate = 1; rec.start();
+  status('분석 영상 만드는 중… 영상 길이만큼 걸려요');
+  await video.play(); playing = true;
+  await new Promise(res => { const step = () => { render(video.currentTime); if (video.ended) return res(); requestAnimationFrame(step); }; step(); });
+  playing = false; rec.stop(); await stopped;
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type: type.split(';')[0] });
+  const name = `${EXN().name.split(' ')[0]}_AI분석_${new Date().toLocaleDateString('sv')}.${ext}`;
+  busy = false;
+  try {
+    const dl = await Promise.race([window.claude?.use?.('downloads'), new Promise(r => setTimeout(() => r(null), 3000))]);
+    if (dl) { await dl.save({ filename: name, data: blob }); status('분석 영상을 저장했어요.', 'good'); return; }
+  } catch (e) { console.warn(e); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  status('분석 영상을 저장했어요. (다운로드 폴더 확인)', 'good');
+}
+
+// ---------- 실시간 카메라 ----------
+let speakOn = true, lastSpoken = 0;
+function say(text) {
+  if (!speakOn || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.1;
+  speechSynthesis.speak(u);
+}
+async function startCam() {
+  if (busy) return;
+  pause(); mode = 'live';
+  $('stage').classList.add('on'); $('player').hidden = true; $('results').hidden = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $('facing').value, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    status('카메라를 켤 수 없어요. 이 미리보기 화면에서는 카메라가 막혀 있어요. 컴퓨터에 저장된 "AI운동자세코치.html" 파일을 크롬으로 열면 실시간 모드를 쓸 수 있어요. 지금은 영상을 찍어서 올려 주세요.', 'bad');
+    mode = 'idle'; return;
+  }
+  video.src = ''; video.srcObject = stream; video.muted = true; video.playsInline = true;
+  await video.play();
+  fitCanvas(video.videoWidth, video.videoHeight);
+  await getLandmarker();
+  analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000;
+  live = true; $('cam').textContent = '■ 카메라 끄기';
+  say('몸이 다 보이게 시작 자세로 2초간 멈춰 주세요');
+  const t0 = performance.now();
+  let lastState = '';
+  const tick = () => {
+    if (!live) return;
+    if (video.readyState >= 2) {
+      fitCanvas(video.videoWidth, video.videoHeight);
+      const now = performance.now(), t = (now - t0) / 1000;
+      let lm, back, contour;
+      try { ({ lm, back, contour } = detect(video, now)); }
+      catch (e) { if (cpuOnly) { status('관절 인식 중 오류가 났어요. 새로고침 해 주세요.', 'bad'); return; } toCPU().then(() => requestAnimationFrame(tick)); return; }
+      if (!cpuOnly && dbg.zero >= 5 && dbg.ok === 0) { dbg.zero = 0; toCPU().then(() => requestAnimationFrame(tick)); return; }
+      const rep = analyzer.push({ t, lm, W: cv.width, H: cv.height, back });
+      frames = [{ t, lm, contour, f: analyzer.lastFrame && { ...analyzer.lastFrame } }];
+      if (rep) {
+        reps.push(rep); showResults(true);
+        const msg = rep.score === null ? `${rep.n}회. 몸이 잘 안 보여요` : `${rep.n}회, ${rep.score}점. ${rep.faults[0] ? rep.faults[0].label : '좋아요'}`;
+        say(rep.velLoss > 0.2 ? `${msg}. 속도가 많이 떨어졌어요. 이번 세트는 여기까지 추천해요` : msg);
+      }
+      const st = analyzer.state === 'calib' ? (analyzer.lastFrame?.msg || '몸이 다 보이게 시작 자세로 2초간 멈춰 주세요') : `준비 완료 · ${VIEW_NAME[analyzer.base.view]} 촬영 인식 · ${EXN().name} 시작!`;
+      if (st !== lastState) { status(st, analyzer.state === 'calib' ? '' : 'good'); if (analyzer.state !== 'calib' && lastState && !lastState.startsWith('준비')) say('준비 완료. 시작하세요'); lastState = st; }
+      render(t);
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stopCam() {
+  live = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  $('cam').textContent = '● 실시간 카메라';
+  if (mode === 'live') { mode = 'idle'; if (reps.length) showResults(); }
+}
+
+// ---------- 결과 ----------
+function showResults(isLive = false) {
+  const s = analyzer.summary();
+  $('results').hidden = false;
+  const viewTxt = VIEW_NAME[s.view] || '-';
+  const warn = [];
+  const ex = EXN();
+  if (s.viewMismatch) warn.push(`${ex.name}은(는) ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 지금 영상은 방향이 달라 일부 항목만 채점했어요.`);
+  else if (s.view === 'diag') warn.push('사선으로 찍혀서 정확도가 떨어져요. 가동범위와 속도 위주로만 채점했어요. 앞이나 옆에서 다시 찍어 주세요.');
+  if (!isLive && s.quality < 0.6) warn.push(`몸이 잘 보인 프레임이 ${Math.round(s.quality * 100)}%뿐이에요. ${ex.feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 나오게, 밝은 곳에서 찍으면 더 정확해요.`);
+  if (!s.count) warn.push(`반복 동작을 찾지 못했어요. 종목이 "${ex.name}"이 맞는지, 시작 자세에서 1~2초 멈춘 장면이 있는지 확인해 주세요.`);
+  if (s.count && ex.views.length > 1 && s.view === 'side') warn.push('옆 영상이라 좌우 차이(무릎 모임, 양손 높이 등)는 판단하지 않았어요. 앞 영상도 한 번 찍어 보세요.');
+  if (s.count && ex.views.length > 1 && s.view === 'front') warn.push('앞 영상이라 상체 각도(숙임·젖힘)와 팔꿈치 앞 이동은 판단하지 않았어요. 옆 영상도 한 번 찍어 보세요.');
+
+  const top = s.issues[0];
+  const headline = !s.count ? '반복을 찾지 못했어요'
+    : s.avg === null ? `${s.count}회 감지, 판정 보류`
+    : top ? `${s.count}회 평균 ${s.avg}점 · ${reps.filter(r => r.faults.some(f => f.key === top.key)).length}회에서 "${top.label}"`
+    : `${s.count}회 평균 ${s.avg}점 · 자세 좋아요`;
+  $('headline').textContent = headline;
+  $('kpis').innerHTML = [
+    ['반복', `${s.count}회`], ['평균 점수', s.avg ?? '–'],
+    ['속도 감소', s.count > 1 ? `${Math.round(s.maxLoss * 100)}%` : '–'], ['촬영 방향', viewTxt],
+  ].map(([k, v]) => `<div class="kpi"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  $('warn').innerHTML = warn.map(w => `<p>${esc(w)}</p>`).join('');
+  $('fatigue').textContent = s.stopAt ? `${s.stopAt}회차부터 올라오는 속도가 첫 반복보다 20% 넘게 느려졌어요. 근력 운동이라면 이쯤에서 세트를 끝내는 게 좋아요.` : '';
+  const vmax = Math.max(...reps.map(r => r.vel), 0.01);
+  $('reps').innerHTML = reps.map(r => `
+    <button class="rep" data-t="${r.tStart}">
+      <div class="rh"><span class="no">${r.n}회</span><span class="sc" style="color:${scoreInk(r.score)}">${r.score ?? '보류'}</span></div>
+      <div class="vb"><i style="width:${r.vel / vmax * 100}%"></i><em>${r.partial ? '속도 측정 안 함' : r.vel.toFixed(2) + ' m/s'}${r.velLoss > 0.2 ? ` · ${Math.round(r.velLoss * 100)}% 느려짐` : ''}</em></div>
+      <div class="mt">${esc(r.stats.join(' · '))}${r.stats.length ? ' · ' : ''}${esc(ex.phases[0])} ${r.t1.toFixed(1)}초 · ${esc(ex.phases[1])} ${r.t2.toFixed(1)}초</div>
+      ${r.note ? `<p class="nt">${esc(r.note)}</p>` : ''}
+      ${r.faults.map(f => `<p class="bad"><b>${esc(f.label)}</b> ${esc(f.detail)} <small>−${f.pen}</small></p>`).join('')}
+      ${r.faults.length ? '' : `<p class="ok">${esc(r.good.join(' · '))}</p>`}
+    </button>`).join('');
+  $('hw').innerHTML = s.issues.length ? s.issues.map(i => HOMEWORK[i.key] ? `<div class="hwc"><h4>${esc(HOMEWORK[i.key].title)} <small>${i.n}회</small></h4><ul>${HOMEWORK[i.key].items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '').join('')
+    : s.count ? '<p>큰 문제 없이 잘했어요. 같은 자세를 유지하면서 무게나 반복을 조금씩 늘려 보세요.</p>' : '<p>반복이 감지되면 여기에 맞춤 숙제가 나와요.</p>';
+  const tips = [...(TIPS[$('exercise').value] || []), ...TIPS._all];
+  $('tips').innerHTML = tips.map(x => `<li class="${x.m ? 'tm' : 'tc'}"><span>${x.m ? '영상으로 채점' : '직접 확인'}</span>${esc(x.t)}</li>`).join('');
+  $('report').value = reportText(s);
+}
+function reportText(s) {
+  const L = [`[AI 자세 분석 · ${EXN().name}] ${new Date().toLocaleDateString('ko-KR')}`, `촬영: ${VIEW_NAME[s.view] || '-'} / ${s.count}회 / 평균 ${s.avg ?? '-'}점`];
+  if (s.count > 1) L.push(`속도 감소 최대 ${Math.round(s.maxLoss * 100)}%${s.stopAt ? ` (${s.stopAt}회차부터 20% 이상)` : ''}`);
+  L.push('');
+  reps.forEach(r => L.push(`${r.n}회 ${r.score ?? '보류'}점 · ${r.partial ? '-' : r.vel.toFixed(2) + 'm/s'} · ${r.faults.length ? r.faults.map(f => f.label).join(', ') : '좋음'}`));
+  if (s.issues.length) {
+    L.push('', '숙제');
+    s.issues.forEach(i => HOMEWORK[i.key] && L.push(`- ${HOMEWORK[i.key].title}: ${HOMEWORK[i.key].items[0]}`));
+  }
+  const own = (TIPS[$('exercise').value] || []).filter(x => !x.m);
+  if (own.length) { L.push('', '영상으로 못 보는 것 (직접 확인)'); own.forEach(x => L.push(`- ${x.t}`)); }
+  return L.join('\n');
+}
+
+// ---------- 이벤트 ----------
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) analyzeFile(f); e.target.value = ''; });
+const drop = $('stagewrap');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) analyzeFile(f); });
+$('cam').addEventListener('click', () => live ? stopCam() : startCam());
+$('play').addEventListener('click', () => playing ? pause() : play());
+$('seek').addEventListener('input', async e => { if (mode !== 'video' || busy) return; pause(); video.currentTime = e.target.value / 1000 * video.duration; await once(video, 'seeked'); render(video.currentTime); });
+$('rate').addEventListener('change', () => { video.playbackRate = +$('rate').value; });
+$('save').addEventListener('click', exportVideo);
+$('voice').addEventListener('change', e => { speakOn = e.target.checked; });
+$('reps').addEventListener('click', e => { const b = e.target.closest('.rep'); if (b && mode === 'video') { $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(Math.max(0, +b.dataset.t - 0.3)); } });
+$('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent = '복사됨'; } catch { $('report').select(); $('copy').textContent = 'Ctrl+C로 복사'; } setTimeout(() => $('copy').textContent = '결과 복사', 1800); });
+status('종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.');
+function showGuide() { const ex = EXN(); $('exguide').textContent = ex.guide; $('goalwrap').hidden = !['squat'].includes($('exercise').value); document.title = 'AI 운동 자세 코치'; }
+showGuide();
+$('exercise').addEventListener('change', () => { showGuide(); if (live) { analyzer = new MoveAnalyzer(opts()); reps = []; } });
+// 미리 모델을 받아 두면 첫 분석이 빨라짐
+setTimeout(() => warmUp().then(() => { if (mode === 'idle') status('준비 완료. 종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.', 'good'); }).catch(() => { }), 300);
+
+}
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
+</body>
+</html>
