@@ -397,7 +397,10 @@ class MoveAnalyzer {
     f.shFlex = ang3(p[Hh], p[S], p[E]); // 몸통과 위팔 사이 각도 (0 옆구리, 90 앞으로 수평, 180 머리 위)
     f.wristDX = Math.abs(p[15].x - p[16].x) / Math.max(shoulderW, 1); // 양손 간격 / 어깨 너비
     f.legY = ank.y - hip.y; // 엉덩이~발목 세로 거리: 카메라가 위아래로 흔들리거나 사람이 화면에서 위아래로 움직여도 같은 값
-    f.kneeX = p[K].x; f.ankSY = p[A].y; f.shX = p[S].x; // 보이는 쪽 무릎 x, 발목 y
+    f.kneeX = p[K].x; f.ankSY = p[A].y; f.shX = p[S].x;
+    // 머리 방향: 몸통(엉덩이→어깨) 대비 귀→코 방향 각도. 코·귀가 잘 보일 때만 (얼굴이 돌아가면 틀어짐)
+    { const tx = p[S].x - p[Hh].x, ty = p[S].y - p[Hh].y, hx = p[0].x - p[Ear].x, hy = p[0].y - p[Ear].y;
+      f.head = p[0].v > 0.6 && p[Ear].v > 0.6 && Math.hypot(hx, hy) > 3 ? Math.atan2(tx * hy - ty * hx, tx * hx + ty * hy) * D : NaN; } // 보이는 쪽 무릎 x, 발목 y
     f.elbowL = ang3(p[11], p[13], p[15]); f.elbowR = ang3(p[12], p[14], p[16]);
     f.kneeL = ang3(p[23], p[25], p[27]); f.kneeR = ang3(p[24], p[26], p[28]);
     f.lean = Math.atan2((p[S].x - p[Hh].x) * facing, Math.max(p[Hh].y - p[S].y, 1e-6)) * D; // + 앞으로 숙임, - 뒤로 젖힘
@@ -914,7 +917,8 @@ class MoveAnalyzer {
       }
       case 'pushdown': {
         const top = P(okF, 'elbow', 0.95), dr = range(okF.map(x => ex.overhead ? x.shFlex : x.uArm)); // 머리 위에선 몸통-위팔 각도로 (앞뒤 각도는 위에서 뒤집힘)
-        stat(`편 팔꿈치 ${r0(top)}° · 위팔 흔들림 ${r0(dr)}°`);
+        const shTop = P(okF, 'shFlex', 0.5), fwd = ex.overhead ? 0 : P(okF, 'uArm', 0.9) - P(okF, 'uArm', 0.1);
+        stat(`편 팔꿈치 ${r0(top)}° · 어깨(몸통-위팔) ${r0(shTop)}° · 위팔 흔들림 ${r0(dr)}°`);
         if (top < 160) add('lockout', '끝까지 안 폈어요', `팔꿈치가 ${r0(top)}°에서 멈췄어요 (끝까지 펴서 삼두 쥐어짜기)`, clamp01((160 - top) / 30) * 15 + 5, 'arm');
         else good('끝까지 폄');
         if (ex.overhead) {
@@ -922,11 +926,21 @@ class MoveAnalyzer {
           if (Number.isFinite(bot) && bot > 70) add('rom_bottom', '덜 내렸어요', `내릴 때 팔꿈치가 ${r0(bot)}°까지만 굽었어요 (손이 머리 뒤로 충분히 내려가게, 삼두가 늘어나는 구간이 중요해요)`, clamp01((bot - 70) / 30) * 15 + 5, 'arm');
         }
         const dLim = ex.overhead ? 30 : 20;
-        if (dr > dLim) add('elbowdrift', '팔꿈치가 움직여요', `위팔이 ${r0(dr)}° 움직였어요 (팔꿈치를 ${ex.overhead ? '머리 옆' : '옆구리'}에 고정하고 아래팔만)`, clamp01((dr - dLim) / 20) * 15 + 5, 'arm');
+        if (dr > dLim) add('elbowdrift', ex.overhead ? '팔꿈치가 움직여요' : '팔꿈치가 앞으로 빠져요', `위팔이 ${r0(dr)}° 움직였어요 (팔꿈치를 ${ex.overhead ? '머리 옆' : '옆구리'}에 고정하고 아래팔만)`, clamp01((dr - dLim) / 20) * 15 + 5, 'arm');
         else good('팔꿈치 고정 좋음');
         swingCheck(10);
         tempoCheck(1.0);
         break;
+      }
+    }
+    // 목 들림·숙임 (2026-12-21 사용자 요청): 옆모습에서 동작 끝 지점의 머리 각도를 시작·끝 자세(선 자세)와 비교. 몸통 대비 30° 넘게 꺾이면 감점
+    if (side && !c.partial) {
+      const hN = near.map(x => x.head).filter(Number.isFinite), hR = restish.map(x => x.head).filter(Number.isFinite);
+      if (hN.length >= 3 && hR.length >= 3) {
+        const ref = pct(hR, 0.5), d = (pct(hN, 0.5) - ref) * -Math.sign(ref || 1); // + 위로 들림, - 아래로 숙임
+        r.neck = d;
+        if (d > 30) add('neckup', '목이 위로 들려요', `몸통에 비해 머리가 ${r0(d)}° 뒤로 젖혀졌어요 (시선은 1~2m 앞 바닥, 턱을 살짝 당기기)`, 5, 'neck');
+        else if (d < -30) add('neckdown', '목이 아래로 숙여져요', `몸통에 비해 머리가 ${r0(-d)}° 숙여졌어요 (목은 등과 일직선으로)`, 5, 'neck');
       }
     }
     if (b.viewMismatch) r.note = `이 종목은 ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 방향이 맞지 않아 일부 항목만 채점했어요.`;
@@ -1017,6 +1031,8 @@ const HOMEWORK = {
   dl_hiphigh: { title: '데드리프트 시작 엉덩이 높음', items: ['정강이를 바에 붙일 때까지 무릎을 더 굽혀 엉덩이 내리기', '바를 당겨 몸을 팽팽하게 만든 뒤 바닥 밀기', '큐: "다리로 바닥 밀어내기"'] },
   dl_shback: { title: '데드리프트 어깨 위치', items: ['어깨가 바 바로 위~살짝 앞에 오게 엉덩이를 조금 올리기', '팔은 곧게, 겨드랑이로 바를 몸 쪽으로 누르기'] },
   kneelock: { title: 'RDL 무릎 잠금', items: ['무릎을 15~30° 살짝 굽힌 채 고정하고 엉덩이만 뒤로', '벽에 엉덩이 대기 힙힌지 연습 10회×2'] },
+  neckup: { title: '목 들림', items: ['시선은 1~2m 앞 바닥에 두기', '큐: "턱을 살짝 당겨 뒷목 길게"'] },
+  neckdown: { title: '목 숙임', items: ['목은 등과 일직선, 시선은 너무 발밑으로 떨구지 않기', '벽에 등 대고 턱 당기기 10회×2'] },
   hipdom: { title: '엉덩이 위주 스쿼트 (하이바)', items: ['고블릿 스쿼트로 무릎을 발끝 쪽으로 보내며 앉기', '뒤꿈치 아래 웨지(2~3cm) 깔고 스쿼트', '큐: "엉덩이를 뒤가 아니라 아래로"'] },
   hipsback: { title: '올라올 때 엉덩이 빠짐 (스쿼트)', items: ['일시정지 스쿼트: 바닥에서 2초 멈췄다가 가슴부터 들며 일어나기', '박스(벤치) 스쿼트로 앉았다 일어나며 상체 각도 유지 연습', '큐: "가슴과 엉덩이가 같은 속도로 올라오기"'] },
   hipsfirst: { title: '엉덩이가 먼저 올라옴', items: ['준비 자세에서 바를 당겨 몸을 팽팽하게 만든 뒤 출발', '큐: "바닥을 다리로 밀어내기"', '무릎 높이에서 1초 멈추는 일시정지 데드리프트'] },
@@ -1215,7 +1231,7 @@ function detect(src, ms) {
   ms += tsOff;
   if (ms <= lastTs) ms = lastTs + 1;
   lastTs = ms;
-  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 720) / Math.max(w, h));
+  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 540) / Math.max(w, h));
   if (!w || !h) return { lm: null, back: null, contour: null }; // 화면이 아직 안 그려진 프레임은 건너뜀 (0px를 넣으면 AI가 멈춤)
   scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
   sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
@@ -1273,7 +1289,7 @@ async function detectW(src, ms) {
   ms += tsOff;
   if (ms <= lastTs) ms = lastTs + 1;
   lastTs = ms;
-  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 720) / Math.max(w, h));
+  const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 540) / Math.max(w, h));
   if (!w || !h) return { lm: null, back: null, contour: null };
   scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
   sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
@@ -1337,12 +1353,14 @@ function drawOverlay(t, lm, info, contour) {
       if (exk === 'raise') {
         label(`${Math.round(info.abdL)}°`, P(11)[0] + 14 * u, P(11)[1] - 10 * u);
         label(`${Math.round(info.abdR)}°`, P(12)[0] - 64 * u, P(12)[1] - 10 * u);
-      } else if (['bench', 'ohp', 'row', 'curl', 'pulldown'].includes(exk)) {
+      } else if (analyzer?.ex?.upper) { // 상체 종목은 전부 팔꿈치·어깨·상체 각도만 (하체 각도 안 보여 줌)
         if (view === 'front') {
           label(`${Math.round(info.elbowL)}°`, P(13)[0] + 14 * u, P(13)[1]);
           label(`${Math.round(info.elbowR)}°`, P(14)[0] - 64 * u, P(14)[1]);
         } else {
+          const S = L.E === 13 ? 11 : 12;
           label(`팔꿈치 ${Math.round(info.elbow)}°`, P(L.E)[0] + 14 * u, P(L.E)[1]);
+          label(`어깨 ${Math.round(info.shFlex)}°`, P(S)[0] + 14 * u, P(S)[1] - 12 * u);
           if (exk !== 'bench') label(`상체 ${Math.round(info.lean)}°`, P(L.H)[0] + 14 * u, P(L.H)[1]);
         }
       } else if (view === 'front') {
@@ -1490,7 +1508,7 @@ async function analyzeFile(file, retry = false) {
     status('분석 시작…');
     analyzer = new MoveAnalyzer(opts());
     frames = []; reps = []; tsOff = lastTs + 1000; Object.assign(dbg, { ok: 0, nul: 0, zero: 0 });
-    const dur = video.duration, fps = dur > 60 ? 12 : 20, n = Math.max(1, Math.floor(dur * fps));
+    const dur = video.duration, fps = dur > 60 ? 10 : 15, n = Math.max(1, Math.floor(dur * fps));
     const t0 = performance.now();
     let i = 0;
     const onFrame = async (t) => {
@@ -1508,7 +1526,7 @@ async function analyzeFile(file, retry = false) {
         $('bar').style.width = `${t / dur * 100}%`;
       }
     };
-    // 영상을 순서대로 재생하면서 필요한 장면(1초 20장)만 잠깐 멈춰 읽기. 예전처럼 장면마다 건너뛰면(되감기) 휴대폰 영상은 매우 느림
+    // 영상을 순서대로 재생하면서 필요한 장면(1초 15장)만 잠깐 멈춰 읽기. 예전처럼 장면마다 건너뛰면(되감기) 휴대폰 영상은 매우 느림
     const res = 'requestVideoFrameCallback' in video ? await sequential(onFrame, fps, dur) : 'noseq';
     if (res === 'nobody') throw new Error('nobody');
     if (res !== 'ok' && res !== 'stall' || frames.length < n * 0.5) { // 안 되는 브라우저면 예전 방식(건너뛰기)
