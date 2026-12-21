@@ -51,6 +51,7 @@ function detect(d) {
   try {
     lmk.detectForVideo(d.bmp, d.ms, res => {
       out.lm = res.landmarks?.[0] ? res.landmarks[0].map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })) : null;
+      out.wl = res.worldLandmarks?.[0] ? res.worldLandmarks[0].map(p => ({ x: p.x, y: p.y, z: p.z })) : null; // 3D 좌표(미터): 대각선 각도용
       const m = res.segmentationMasks?.[0];
       if (out.lm && m && d.wantBack) {
         try {
