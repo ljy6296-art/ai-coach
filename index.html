@@ -599,7 +599,8 @@ class MoveAnalyzer {
     const tempoCheck = (min) => {
       if (c.partial) return;
       // 근거(2026-12-19): ACSM 2009 보통 속도 1~2초, Schoenfeld 2015 반복 0.5~8초면 근비대 차이 없음 → 1초 미만만 감점
-      if (ecc < 1) add('tempo', `${eccName} 속도가 너무 빨라요`, `${ecc.toFixed(1)}초 (1초 이상, 2~3초 권장)`, ecc < 0.6 ? 8 : 5, null);
+      // 2026-12-21 사용자 기준: 모든 종목 이완(내리는·돌아오는 구간)은 1.5초 이상. 1초 미만 −8, 1~1.5초 −5
+      if (ecc < 1.5) add('tempo', `${eccName} 속도가 너무 빨라요`, `${ecc.toFixed(1)}초 (1.5초 이상, 2~3초 권장)`, ecc < 1 ? 8 : 5, null);
       else if (ecc < 2) good(`${eccName} 속도 ${ecc.toFixed(1)}초 (괜찮아요, 2~3초면 더 좋아요)`);
       else good(`${eccName} 속도 조절 (${ecc.toFixed(1)}초)`);
     };
@@ -708,7 +709,7 @@ class MoveAnalyzer {
         if (far > 0.15) add('barfar', '바가 몸에서 멀어요', `손(바)이 발 중앙에서 다리 길이의 ${r0(far * 100)}%만큼 떨어졌어요 (정강이·허벅지에 붙여서)`, clamp01((far - 0.15) / 0.15) * 15 + 5, 'arm');
         else good('바가 몸 가까이 지나감');
         backCheck(ph1.filter(x => x.s <= c.peak * 0.6), pct(near.map(x => x.back), 0.5), '바를 들어 올리는 초반에');
-        if (ecc < 0.5) add('tempo', '내려놓을 때 떨어뜨리듯 내려요', `${ecc.toFixed(1)}초 (조절하면서 1초 이상)`, 5, null);
+        if (!c.partial && ecc < 1.5) add('tempo', '내려놓을 때 너무 빨라요', `${ecc.toFixed(1)}초 (조절하면서 1.5초 이상)`, ecc < 1 ? 8 : 5, null);
         break;
       }
       case 'rdl': {
@@ -1087,7 +1088,7 @@ const HOMEWORK = {
 // 출처는 프로젝트의 "운동 자세 근거 자료 정리" 문서
 const TIPS = {
   _all: [
-    { m: true, t: '내리는 구간은 최소 1초, 가능하면 2~3초. 한 번 반복 전체 2~8초면 근성장에 충분해요 (ACSM 2009, Schoenfeld 2015)' },
+    { m: true, t: '모든 종목 이완(내리는·돌아오는) 구간은 1.5초 이상(1.5초 미만 감점), 가능하면 2~3초. 한 번 반복 전체 2~8초면 근성장에 충분해요 (ACSM 2009, Schoenfeld 2015)' },
     { m: true, t: '올라오는 속도가 첫 반복보다 20% 넘게 느려지면 세트를 끝내도 효과는 같아요 (Pareja-Blanco 2020)' },
   ],
   squat: [
