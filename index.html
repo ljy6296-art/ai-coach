@@ -426,7 +426,7 @@ class MoveAnalyzer {
     const m = k => median(fr.map(b => b[k]));
     const ex = this.ex, wr = m('widthRatio');
     let view = this.o.view;
-    if (view === 'auto') view = ex.views.length === 1 ? ex.views[0] : wr > 0.42 ? 'front' : wr < 0.3 ? 'side' : 'diag';
+    if (view === 'auto') view = ex.views.length === 1 ? ex.views[0] : wr > 0.57 ? 'front' : wr < 0.25 ? 'side' : 'diag';
     const b = {
       view, side: this.base?.side || fr[fr.length - 1].side, facing: this.base?.facing || (fr.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1), // 여러 프레임 다수결 (얼굴이 흐리거나 돌아가면 한 프레임 값은 뒤집힘)
       widthRatio: wr, hipY: m('hipY'), L: Math.max(m('ankY') - m('hipY'), 1), heelY: m('heelY'), toeY: m('toeY'), thigh: m('thigh'),
