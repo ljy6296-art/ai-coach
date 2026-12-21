@@ -397,7 +397,7 @@ class MoveAnalyzer {
     f.shFlex = ang3(p[Hh], p[S], p[E]); // 몸통과 위팔 사이 각도 (0 옆구리, 90 앞으로 수평, 180 머리 위)
     f.wristDX = Math.abs(p[15].x - p[16].x) / Math.max(shoulderW, 1); // 양손 간격 / 어깨 너비
     f.legY = ank.y - hip.y; // 엉덩이~발목 세로 거리: 카메라가 위아래로 흔들리거나 사람이 화면에서 위아래로 움직여도 같은 값
-    f.kneeX = p[K].x; f.ankSY = p[A].y; // 보이는 쪽 무릎 x, 발목 y
+    f.kneeX = p[K].x; f.ankSY = p[A].y; f.shX = p[S].x; // 보이는 쪽 무릎 x, 발목 y
     f.elbowL = ang3(p[11], p[13], p[15]); f.elbowR = ang3(p[12], p[14], p[16]);
     f.kneeL = ang3(p[23], p[25], p[27]); f.kneeR = ang3(p[24], p[26], p[28]);
     f.lean = Math.atan2((p[S].x - p[Hh].x) * facing, Math.max(p[Hh].y - p[S].y, 1e-6)) * D; // + 앞으로 숙임, - 뒤로 젖힘
@@ -681,6 +681,19 @@ class MoveAnalyzer {
         if (top < 165) add('lockout', '끝까지 일어서지 않았어요', `꼭대기에서 고관절이 ${r0(top)}° (170° 이상으로 완전히 펴기)`, clamp01((165 - top) / 25) * 20 + 5, 'hip');
         else good('잠금(락아웃) 완료');
         if (back > 10) add('hyperext', '위에서 허리를 뒤로 젖혀요', `꼭대기에서 상체가 뒤로 ${r0(back)}° 넘어갔어요 (똑바로 서면 끝)`, clamp01((back - 10) / 15) * 15 + 5, 'back');
+        // 시작 자세 (2026-12-21 사용자 확인 기준, 컨벤셔널): 고관절 굽힘 80~100°, 무릎 굽힘 60~80°, 고관절:무릎 1.2~1.5 : 1,
+        // 엉덩이는 무릎보다 높고 어깨보다 낮게, 어깨는 바보다 살짝 앞, 상체는 수직에서 50~65°. 화면 각도 오차를 감안해 감점은 넓게 잡음
+        const sMin = ph1.length ? Math.min(...ph1.map(x => x.s)) : 0, st0 = ph1.filter(x => x.s <= sMin + c.peak * 0.08);
+        if (!c.partial && st0.length >= 2) {
+          const kf = 180 - P(st0, 'knee', 0.5), hf = 180 - P(st0, 'hipAng', 0.5), tr = P(st0, 'trunk', 0.5), ratio = hf / Math.max(kf, 1);
+          const hipY = P(st0, 'sideHipY', 0.5), kneeY = P(st0, 'sideKneeY', 0.5), shY = P(st0, 'shY', 0.5);
+          const shAhead = pct(st0.map(x => (x.shX - x.wristX) * x.facing / b.L), 0.5);
+          stat(`시작 자세 고관절 ${r0(hf)}° · 무릎 ${r0(kf)}° 굽힘 (${ratio.toFixed(1)} : 1) · 상체 ${r0(tr)}°`);
+          if (hipY > kneeY || ratio < 1.0 || tr < 40) add('dl_hiplow', '시작할 때 엉덩이가 너무 낮아요', `스쿼트처럼 앉아서 시작했어요 (고관절:무릎 ${ratio.toFixed(1)} : 1, 1.2~1.5 권장 · 상체 ${r0(tr)}°, 50~65° 권장)`, 10, 'hip');
+          else if (hipY < shY + (kneeY - shY) * 0.1 || ratio > 2.2 || tr > 80) add('dl_hiphigh', '시작할 때 엉덩이가 너무 높아요', `다리를 거의 안 굽히고 허리로 들기 시작했어요 (고관절:무릎 ${ratio.toFixed(1)} : 1, 1.2~1.5 권장 · 상체 ${r0(tr)}°)`, 10, 'hip');
+          else good(`시작 자세 엉덩이 높이 좋음 (${ratio.toFixed(1)} : 1)`);
+          if (shAhead < -0.05) add('dl_shback', '시작할 때 어깨가 바보다 뒤에 있어요', '어깨가 바 바로 위나 살짝 앞에 오도록 (엉덩이를 조금 올리고 가슴을 바 위로)', 6, 'back');
+        }
         const early = ph1.filter(x => x.s <= c.peak * 0.4);
         if (early.length > 3) {
           const dHip = early[0].hipY - early[early.length - 1].hipY, dSh = early[0].shY - early[early.length - 1].shY;
@@ -698,7 +711,11 @@ class MoveAnalyzer {
       case 'rdl': {
         const kMin = P(okF, 'knee', 0.1), hinge = P(near, 'lean', 0.9);
         stat(`무릎 ${r0(kMin)}° · 상체 숙임 ${r0(hinge)}°`);
-        if (kMin < 135) add('kneebend', '무릎을 너무 굽혀요', `무릎이 ${r0(kMin)}°까지 굽혀져 스쿼트처럼 됐어요 (살짝만 굽히고 엉덩이를 뒤로)`, clamp01((135 - kMin) / 30) * 20 + 5, 'knee');
+        // 2026-12-21 사용자 확인 기준: 무릎 굽힘 15~30°, 고관절 굽힘 80~100° (고관절:무릎 약 3~5 : 1). 측정 오차 감안해 굽힘 40° 넘으면 감점
+        const kf = 180 - kMin, hf = 180 - P(near, 'hipAng', 0.1);
+        stat(`무릎 굽힘 ${r0(kf)}° · 고관절 굽힘 ${r0(hf)}°` + (kf >= 8 ? ` (${(hf / kf).toFixed(1)} : 1)` : ''));
+        if (kMin < 140) add('kneebend', '무릎을 너무 굽혀요', `무릎을 ${r0(kf)}° 굽혀 스쿼트처럼 됐어요 (15~30°만 살짝 굽히고 엉덩이를 뒤로)`, clamp01((140 - kMin) / 30) * 20 + 5, 'knee');
+        else if (kMin > 176) add('kneelock', '무릎을 완전히 펴고 있어요', '무릎을 15~30° 살짝 굽혀 주세요 (무릎을 잠그면 허리·햄스트링에 부담)', 5, 'knee');
         else good('무릎 각도 유지');
         if (hinge < 45) add('hinge', '덜 숙였어요', `상체를 ${r0(hinge)}°만 숙였어요 (햄스트링이 당길 때까지, 보통 60~80°)`, 10, 'back');
         else good('충분히 숙임');
@@ -996,6 +1013,10 @@ const HOMEWORK = {
   tempo: { title: '너무 빠른 동작', items: ['툭 떨어뜨리지 말고 최소 1초, 가능하면 2~3초 세며 내리기', '무게 10~20% 줄이고 속도 조절 연습'] },
   lockout: { title: '끝까지 펴지 않음', items: ['꼭대기에서 1초 멈추고 완전히 펴기', '데드리프트: 엉덩이를 조이며 마무리'] },
   hyperext: { title: '허리 과신전', items: ['데드버그 10회×3 (배에 힘주는 연습)', '큐: "갈비뼈 닫고 엉덩이 조이기"', '똑바로 서면 끝, 뒤로 젖히지 않기'] },
+  dl_hiplow: { title: '데드리프트 시작 엉덩이 낮음', items: ['정강이가 바에 닿을 때까지 무릎만 살짝 굽히고, 그다음 엉덩이를 뒤로 빼며 바 잡기', '어깨가 바 위(살짝 앞)에 오는지 옆에서 확인', '큐: "앉지 말고 접기"'] },
+  dl_hiphigh: { title: '데드리프트 시작 엉덩이 높음', items: ['정강이를 바에 붙일 때까지 무릎을 더 굽혀 엉덩이 내리기', '바를 당겨 몸을 팽팽하게 만든 뒤 바닥 밀기', '큐: "다리로 바닥 밀어내기"'] },
+  dl_shback: { title: '데드리프트 어깨 위치', items: ['어깨가 바 바로 위~살짝 앞에 오게 엉덩이를 조금 올리기', '팔은 곧게, 겨드랑이로 바를 몸 쪽으로 누르기'] },
+  kneelock: { title: 'RDL 무릎 잠금', items: ['무릎을 15~30° 살짝 굽힌 채 고정하고 엉덩이만 뒤로', '벽에 엉덩이 대기 힙힌지 연습 10회×2'] },
   hipdom: { title: '엉덩이 위주 스쿼트 (하이바)', items: ['고블릿 스쿼트로 무릎을 발끝 쪽으로 보내며 앉기', '뒤꿈치 아래 웨지(2~3cm) 깔고 스쿼트', '큐: "엉덩이를 뒤가 아니라 아래로"'] },
   hipsback: { title: '올라올 때 엉덩이 빠짐 (스쿼트)', items: ['일시정지 스쿼트: 바닥에서 2초 멈췄다가 가슴부터 들며 일어나기', '박스(벤치) 스쿼트로 앉았다 일어나며 상체 각도 유지 연습', '큐: "가슴과 엉덩이가 같은 속도로 올라오기"'] },
   hipsfirst: { title: '엉덩이가 먼저 올라옴', items: ['준비 자세에서 바를 당겨 몸을 팽팽하게 만든 뒤 출발', '큐: "바닥을 다리로 밀어내기"', '무릎 높이에서 1초 멈추는 일시정지 데드리프트'] },
@@ -1040,10 +1061,11 @@ const TIPS = {
   deadlift: [
     { m: true, t: '바는 정강이에 붙여 발 중앙 위로. 엉덩이와 어깨가 같이 올라오게 (NSCA, 스타팅 스트렝스)' },
     { m: false, t: '발 폭은 골반 너비(약 30cm), 발끝은 약 15° 바깥 (Escamilla 2000)' },
-    { m: false, t: '출발 전 어깨는 바 바로 위나 살짝 앞에 (NSCA)' },
+    { m: true, t: '출발 전 어깨는 바 바로 위나 살짝 앞에 (NSCA)' },
+    { m: true, t: '시작 자세: 고관절 80~100°, 무릎 60~80° 굽힘 (고관절:무릎 1.2~1.5 : 1), 엉덩이는 무릎보다 높고 어깨보다 낮게, 상체는 수직에서 50~65°' },
   ],
   rdl: [
-    { m: true, t: '무릎은 15~35° 정도만 굽히고 고정, 엉덩이를 뒤로 (Lee 2018)' },
+    { m: true, t: '무릎은 15~30° 정도만 굽히고 고정, 고관절은 80~100° 굽힘 (고관절:무릎 약 3~5 : 1), 엉덩이를 뒤로 (Lee 2018)' },
     { m: true, t: '바는 무릎 바로 아래~정강이 중간까지, 허리가 말리기 직전에 멈추기 (NSCA, ACE)' },
   ],
   bench: [
