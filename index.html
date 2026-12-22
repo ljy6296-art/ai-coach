@@ -524,6 +524,7 @@ class MoveAnalyzer {
     if (c.peak < ex.minPeak) return null; // 너무 작은 움직임은 반복으로 안 셈
     if (!c.partial && c.tEnd - c.tStart < (ex.minDur || 0.5)) return null; // 0.5초도 안 되는 왕복은 인식 튐
     if (ex.confirm && !ex.confirm(c.fr)) return null; // 관절 각도가 실제로 안 움직였으면 (사람·카메라가 움직인 것) 반복 아님
+    this._refineTimes(c);
     const rep = this._scoreRep(c);
     this._romDrop(rep);
     this.reps.push(rep);
@@ -531,6 +532,30 @@ class MoveAnalyzer {
     rep.velLoss = ref > 0 && !rep.partial ? 1 - rep.vel / ref : 0;
     if (s > c.minS + 0.05 && s - this.trough > (ex.enter || 0.15)) { this.state = 'move'; this.trough = undefined; this.cur = { tStart: c.tMin, fr: [f], peak: s, tPeak: f.t, lost: 0, startMover: c.endMover, peakMover: f[ex.mover] }; }
     return rep;
+  }
+
+  // 템포 시간 보정 (2026-12-22): 반복 시작을 신호가 문턱(바닥+0.02)을 넘은 뒤로 잡아서 이완·수축 시간이 0.2~0.3초 짧게 재졌음.
+  // 시작 = 바닥(직전 1초 최저값) 근처(움직임 크기의 2%)를 마지막으로 떠난 순간, 끝 = 돌아와서 바닥 근처에 처음 닿은 순간으로 다시 잡음
+  _refineTimes(c) {
+    if (c.timesRefined) return; c.timesRefined = true;
+    const prevEnd = this.reps.length ? this.reps[this.reps.length - 1].tEnd : -Infinity;
+    const band = Math.max(0.003, 0.006 * c.peak);
+    if (!c.partial || c.partial === 'end') {
+      const pre = this.all.filter(x => Number.isFinite(x.s) && x.t >= Math.max(prevEnd, c.tStart - 1.0) && x.t <= c.tPeak);
+      const floor = pre.filter(x => x.t <= c.tStart + 0.05);
+      if (floor.length) {
+        const m = Math.min(...floor.map(x => x.s));
+        const left = pre.filter(x => x.s <= m + band);
+        if (left.length) { const t = left[left.length - 1].t; if (t < c.tStart + 0.5 && t < c.tPeak) c.tStart = Math.min(c.tStart, Math.max(t, prevEnd)); }
+      }
+    }
+    if (!c.partial || c.partial === 'start') {
+      const post = c.fr.filter(x => Number.isFinite(x.s) && x.t > c.tPeak && x.t <= c.tEnd);
+      if (post.length) {
+        const m = Math.min(...post.map(x => x.s)), hit = post.find(x => x.s <= m + band);
+        if (hit && hit.t > c.tPeak) c.tEnd = hit.t;
+      }
+    }
   }
 
   // 앞 반복들 중 가장 크게 움직인 것보다 가동범위가 20% 넘게 줄면 감점 (지칠수록 덜 내려가고 덜 당기는 것)
@@ -1055,6 +1080,7 @@ class MoveAnalyzer {
     if (this.state === 'move' && c && c.peak >= ex.minPeak && c.fr.length > 2 && (!ex.confirm || ex.confirm(c.tail ? c.fr.slice(0, c.nMin) : c.fr))) {
       if (c.tail) c.fr = c.fr.slice(0, c.nMin);
       c.tEnd = c.tail ? c.tMin : lastF.t; c.endMover = c.tail ? c.endMover : lastF[ex.mover]; c.partial = c.partial || (c.tail ? false : 'end');
+      this._refineTimes(c);
       const rep = this._scoreRep(c);
       const ref = Math.max(0, ...this.reps.filter(r => !r.partial).slice(0, 2).map(r => r.vel));
       rep.velLoss = ref > 0 && !rep.partial ? 1 - rep.vel / ref : 0;
