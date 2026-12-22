@@ -41,7 +41,7 @@ async function init(d) {
     try {
       lmk = await MPV.PoseLandmarker.createFromOptions(fs, {
         baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 1,
-        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: !!d.masks && delegate === 'GPU', // CPU+윤곽은 MediaPipe 버그로 엔진이 멈춤(Aborted)
+        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: !!d.masks, // CPU+윤곽: 그림 가로가 4의 배수면 안 멈춤 (화면 쪽에서 맞춰 보냄)
       });
       return delegate;
     } catch (e) { err = e; }

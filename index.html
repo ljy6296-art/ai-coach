@@ -622,16 +622,27 @@ class MoveAnalyzer {
       else good('몸통 고정 좋음');
     };
     // 허리 말림(참고): 몸 윤곽에서 뽑은 허리 라인이 기준 자세보다 바깥으로 더 휘었는지
+    // 허리 말림 (2026-12-22): 기준 영상 100개(옆 스쿼트·로우, 바른/잘못된 자세)로 확인해 보니 헐렁한 옷 때문에
+    // 바른 자세도 등 윤곽이 몸통 길이의 3~9%씩 튀는 일이 흔했음 → 한 장면이 아니라 3장 연속으로 휜 값만 보고,
+    // 6% 넘으면 '의심(참고)' 표시만, 10% 넘을 때만 −5 감점. 윤곽이 반복의 60% 이상 잡혔을 때만 판정
     const backCheck = (frs, ref, where) => {
       if (!side) return;
-      const vals = frs.map(x => x.back).filter(Number.isFinite);
-      if (vals.length < 3 || !Number.isFinite(ref)) { stat('허리 라인 측정 안 됨'); return; }
-      const d = pct(vals, 0.9) - ref;
-      r.backRound = d;
-      const worst = frs.filter(x => Number.isFinite(x.back)).reduce((a, x) => (!a || x.back > a.back ? x : a), null);
-      if (worst) r.backT = worst.t;
+      const vals = frs.map(x => x.back);
+      const fin = vals.filter(Number.isFinite);
+      if (fin.length < 3 || fin.length < vals.length * 0.6 || !Number.isFinite(ref)) { r.backNA = true; stat('허리 라인 측정 안 됨'); return; }
+      let sus = -Infinity, at = null;
+      for (let i = 2; i < frs.length; i++) {
+        const w = [vals[i], vals[i - 1], vals[i - 2]];
+        if (w.every(Number.isFinite)) { const m = Math.min(...w); if (m > sus) { sus = m; at = frs[i - 1].t; } }
+      }
+      if (!Number.isFinite(sus)) { r.backNA = true; stat('허리 라인 측정 안 됨'); return; }
+      const d = sus - ref;
+      r.backRound = d; r.backT = at;
       stat(`허리 말림 ${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`);
-      if (d > 0.03) add('backround', '허리가 둥글게 말려요 (참고)', `${where} 허리 라인이 기준 자세보다 몸통 길이의 ${(d * 100).toFixed(1)}%만큼 더 바깥으로 휘었어요. 옷·배경에 따라 틀릴 수 있어 점수에는 넣지 않았어요`, 0, 'back');
+      // 로우: 숙인 자세라 바른 자세 영상에서도 15% 넘게 튀는 반복이 있어(352회 중 7회) 감점 없이 10% 넘을 때 의심 표시만
+      const isRow = ex.kind === 'row' || o.exercise === 'row', lim = isRow ? Infinity : 0.10, susLim = isRow ? 0.10 : 0.06;
+      if (d > lim) add('backround', '허리가 둥글게 말려요', `${where} 허리 라인이 시작 자세보다 몸통 길이의 ${(d * 100).toFixed(1)}%만큼 더 바깥으로 휜 채 이어졌어요 (허리를 펴고 배에 힘주기). 헐렁한 옷이면 틀릴 수 있어요`, 5, 'back');
+      else if (d > susLim) add('backsus', '허리 말림 의심 (참고)', `${where} 허리 라인이 시작 자세보다 ${(d * 100).toFixed(1)}% 더 휘었어요. 옷 때문일 수 있어 점수에는 넣지 않았어요`, 0, 'back');
       else good('허리 라인 유지');
     };
     // 무릎 살짝 굽힘 (운동종목표 시작 자세): 다리가 잘 보이는 옆모습에서 무릎이 거의 다 펴져(178° 초과) 있으면 감점
@@ -1367,7 +1378,7 @@ async function getLandmarker() {
       try {
         landmarker = await mod.PoseLandmarker.createFromOptions(fs, {
           baseOptions: { ...model, delegate }, runningMode: 'VIDEO', numPoses: 1,
-          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: !safeMode && delegate === 'GPU', // CPU+윤곽은 엔진이 멈춤(Aborted)
+          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: !safeMode, // CPU+윤곽은 엔진이 멈춤(Aborted)
         });
         return landmarker;
       } catch (e) { err = e; }
@@ -1413,7 +1424,7 @@ function detect(src, ms) {
   lastTs = ms;
   const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 540) / Math.max(w, h));
   if (!w || !h) return { lm: null, back: null, contour: null }; // 화면이 아직 안 그려진 프레임은 건너뜀 (0px를 넣으면 AI가 멈춤)
-  scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
+  scratch.width = Math.max(4, Math.round(w * k / 4) * 4); scratch.height = Math.round(h * k); // 가로가 4의 배수가 아니면 CPU+윤곽에서 엔진이 멈춤(Aborted)
   sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
   const input = cpuOnly ? sctx.getImageData(0, 0, scratch.width, scratch.height) : scratch;
   const out = { lm: null, back: null, contour: null };
@@ -1471,7 +1482,7 @@ async function detectW(src, ms) {
   lastTs = ms;
   const w = src.videoWidth, h = src.videoHeight, k = Math.min(1, (safeMode ? 480 : 540) / Math.max(w, h));
   if (!w || !h) return { lm: null, back: null, contour: null };
-  scratch.width = Math.round(w * k); scratch.height = Math.round(h * k);
+  scratch.width = Math.max(4, Math.round(w * k / 4) * 4); scratch.height = Math.round(h * k); // 가로가 4의 배수가 아니면 CPU+윤곽에서 엔진이 멈춤(Aborted)
   sctx.drawImage(src, 0, 0, scratch.width, scratch.height);
   const bmp = await createImageBitmap(scratch);
   const r = await wkCall({ type: 'detect', bmp, ms, wantBack: !noBack && BACK_EX.includes($('exercise').value) }, [bmp]);
@@ -1499,7 +1510,7 @@ function drawOverlay(t, lm, info, contour) {
     const P = i => [lm[i].x * W, lm[i].y * H];
     const rep = activeRep(t);
     const bad = new Set();
-    if (rep) rep.faults.forEach(f => { (FAULT_BONES[f.joint] || []).forEach(b => bad.add(b.join('-'))); if (f.key === 'backround') bad.add('backround'); });
+    if (rep) rep.faults.forEach(f => { (FAULT_BONES[f.joint] || []).forEach(b => bad.add(b.join('-'))); if (f.key === 'backround' || f.key === 'backsus') bad.add('backround'); });
     ctx.lineCap = 'round';
     // 옆모습: 카메라 반대쪽 팔·다리는 가려져서 틀린 위치가 나오므로 그리지 않고 각도도 재지 않음 (런지는 앞뒤 다리가 다 필요해서 예외)
     const far = new Set(analyzer?.base?.view === 'side' && analyzer?.o?.exercise !== 'lunge' && info?.side ? (info.side === 'L' ? [12, 14, 16, 24, 26, 28, 30, 32] : [11, 13, 15, 23, 25, 27, 29, 31]) : []);
@@ -1512,11 +1523,11 @@ function drawOverlay(t, lm, info, contour) {
       ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
     }
     if (contour && contour.length > 2) { // 허리 라인: 시작 자세보다 바깥으로 더 휜 구간만 빨간색 (참고)
-      const ref = analyzer?.base?.back, sus = Number.isFinite(ref) && Number.isFinite(info?.back) && info.back - ref > 0.03;
+      const ref = analyzer?.base?.back, sus = Number.isFinite(ref) && Number.isFinite(info?.back) && info.back - ref > 0.06;
       ctx.lineWidth = 4 * u; ctx.setLineDash([8 * u, 6 * u]);
       for (let i = 1; i < contour.length; i++) {
         const [x0, y0, d0] = contour[i - 1], [x1, y1, d1] = contour[i];
-        const red = sus && Math.max(d0 ?? 0, d1 ?? 0) > ref + 0.02;
+        const red = sus && Math.max(d0 ?? 0, d1 ?? 0) > ref + 0.04;
         ctx.strokeStyle = red ? '#ff3b30' : '#ffd23c'; ctx.lineWidth = (red ? 6 : 4) * u;
         ctx.beginPath(); ctx.moveTo(x0 * W, y0 * H); ctx.lineTo(x1 * W, y1 * H); ctx.stroke();
       }
@@ -1709,7 +1720,9 @@ async function analyzeFile(file, retry = false) {
     const onFrame = async (t) => {
       const { lm, back, contour, wl } = useW ? await detectW(video, Math.round(t * 1000) + 1) : await detectSafe(video, Math.round(t * 1000) + 1);
       if (i < 30 && !cpuOnly && dbg.zero >= 5 && dbg.ok === 0) {
-        noBack = true; dbg.zero = 0; // 이 컴퓨터는 윤곽이 비어 옴 → 허리 참고만 끄고 계속 (CPU로 바꾸면 엔진이 멈춤)
+        // 그래픽 가속에서 윤곽이 비어 오는 기기 → CPU로 바꿔 처음부터 다시 (가로 4의 배수로 맞춰서 CPU+윤곽도 안 멈춤)
+        if (!retry) throw new Error('masks_empty');
+        noBack = true; dbg.zero = 0;
       }
       const rep = analyzer.push({ t, lm, W: cv.width, H: cv.height, back, wl });
       frames.push({ t, lm, contour, f: analyzer.lastFrame && { ...analyzer.lastFrame } });
@@ -1743,6 +1756,12 @@ async function analyzeFile(file, retry = false) {
     video.currentTime = 0; await once(video, 'seeked'); render(0);
   } catch (e) {
     console.error(e);
+    if (!retry && e?.message === 'masks_empty') {
+      cpuOnly = true; wkKill(); try { landmarker?.close(); } catch { }
+      landmarker = null; loading = null; again = true;
+      status('등 윤곽을 잡으려고 다른 방식으로 다시 분석할게요…');
+      return;
+    }
     if (!retry && /abort/i.test(String(e?.message || e))) {
       // AI 엔진이 메모리 부족 등으로 멈춤 → 가벼운 모드로 새로 만들어 한 번 더
       safeMode = true; cpuOnly = true; wkKill(); try { landmarker?.close(); } catch { }
@@ -1861,9 +1880,9 @@ function stopCam() {
 // 자세가 무너진 순간 자동 캡처 (영상 분석): 허리 말림 의심이면 가장 많이 휜 순간, 아니면 감점이 큰 반복의 동작 끝 지점
 async function captureMoments() {
   if (mode !== 'video') return;
-  const cand = reps.filter(r => r.faults.length && r.score !== null).map(r => {
-    const bk = r.faults.some(f => f.key === 'backround') && Number.isFinite(r.backT);
-    return { r, t: bk ? r.backT : r.tPeak, why: bk ? '허리 말림 의심 (참고)' : r.faults.slice().sort((a, b) => b.pen - a.pen)[0].label };
+  const cand = reps.filter(r => r.faults.some(f => f.pen > 0 || f.key === 'backsus') && r.score !== null).map(r => {
+    const bk = r.faults.some(f => f.key === 'backround' || f.key === 'backsus') && Number.isFinite(r.backT);
+    return { r, t: bk ? r.backT : r.tPeak, why: bk ? (r.faults.some(f => f.key === 'backround') ? '허리가 둥글게 말림' : '허리 말림 의심 (참고)') : r.faults.filter(f => f.pen > 0).sort((a, b) => b.pen - a.pen)[0]?.label || '' };
   }).sort((a, b) => a.r.score - b.r.score).slice(0, 8);
   const sc = document.createElement('canvas'), k = 360 / Math.max(cv.width, 1);
   sc.width = Math.round(cv.width * k); sc.height = Math.round(cv.height * k);
@@ -1876,8 +1895,8 @@ async function captureMoments() {
 }
 // 반복별 자세 변화 비교 + 캡처 모음
 function renderCompare(ex) {
-  const hasBack = reps.some(r => Number.isFinite(r.backRound));
-  $('cmp').innerHTML = reps.length > 1 ? `<h3>반복별 자세 비교</h3><table class="cmpt"><tr><th>회</th><th>점수</th><th>주요 각도</th>${hasBack ? '<th>허리 곡선 (시작 대비, 참고)</th>' : ''}<th>문제</th></tr>${reps.map(r => `<tr><td>${r.n}</td><td style="color:${scoreInk(r.score)};font-weight:700">${r.score ?? '보류'}</td><td>${esc(r.stats[0] || '')}</td>${hasBack ? `<td class="${r.backRound > 0.03 ? 'bk' : ''}">${Number.isFinite(r.backRound) ? (r.backRound > 0 ? '+' : '') + (r.backRound * 100).toFixed(1) + '%' + (r.backRound > 0.03 ? ' 의심' : '') : '-'}</td>` : ''}<td>${esc(r.faults.map(f => f.label).join(', ') || '좋음')}</td></tr>`).join('')}</table>` : '';
+  const hasBack = reps.some(r => Number.isFinite(r.backRound) || r.backNA);
+  $('cmp').innerHTML = reps.length > 1 ? `<h3>반복별 자세 비교</h3><table class="cmpt"><tr><th>회</th><th>점수</th><th>주요 각도</th>${hasBack ? '<th>허리 곡선 (시작 대비, 참고)</th>' : ''}<th>문제</th></tr>${reps.map(r => `<tr><td>${r.n}</td><td style="color:${scoreInk(r.score)};font-weight:700">${r.score ?? '보류'}</td><td>${esc(r.stats[0] || '')}</td>${hasBack ? `<td class="${r.backRound > 0.06 ? 'bk' : ''}">${Number.isFinite(r.backRound) ? (r.backRound > 0 ? '+' : '') + (r.backRound * 100).toFixed(1) + '%' + (r.faults.some(f => f.key === 'backround') ? ' 감점' : r.backRound > 0.06 ? ' 의심' : '') : '측정 안 됨'}</td>` : ''}<td>${esc(r.faults.map(f => f.label).join(', ') || '좋음')}</td></tr>`).join('')}</table>` : '';
   const sn = reps.filter(r => r.snap);
   $('snaps').innerHTML = sn.length ? `<h3>자세가 무너진 순간 <small style="font-weight:400;color:var(--mut);font-size:14px">누르면 그 장면부터 재생</small></h3><div class="snaps">${sn.map(r => `<button class="snap" data-t="${Math.max(0, r.snap.t - 0.5)}"><img src="${r.snap.src}" alt="${r.n}회 캡처"><p><b>${r.n}회</b> · ${esc(r.snap.why)}</p></button>`).join('')}</div>` : '';
   $('snaps').querySelectorAll('.snap').forEach(b => b.addEventListener('click', () => { if (mode !== 'video') return; $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(+b.dataset.t); }));
@@ -1892,6 +1911,7 @@ function showResults(isLive = false) {
   else if (s.view === 'diag') warn.push('사선으로 찍혀서 정확도가 떨어져요. 가동범위와 속도 위주로만 채점했어요. 앞이나 옆에서 다시 찍어 주세요.');
   if (!isLive && s.quality < 0.6) warn.push(`몸이 잘 보인 프레임이 ${Math.round(s.quality * 100)}%뿐이에요. ${ex.feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 나오게, 밝은 곳에서 찍으면 더 정확해요.`);
   if (!s.count) warn.push(`반복 동작을 찾지 못했어요. 종목이 "${ex.name}"이 맞는지, 시작 자세에서 1~2초 멈춘 장면이 있는지 확인해 주세요.`);
+  if (s.count && s.view === 'side' && BACK_EX.includes($('exercise').value) && !reps.some(r => Number.isFinite(r.backRound))) warn.push('등 윤곽을 잡지 못해서 허리 말림은 채점하지 않았어요 (감점 없음). 몸에 붙는 옷을 입고, 등 뒤가 벽처럼 단순한 곳에서 찍으면 잘 잡혀요.');
   if (s.count && ex.views.length > 1 && s.view === 'side') warn.push('옆 영상이라 좌우 차이(무릎 모임, 양손 높이 등)는 판단하지 않았어요. 앞 영상도 한 번 찍어 보세요.');
   if (s.count && ex.views.length > 1 && s.view === 'front') warn.push('앞 영상이라 상체 각도(숙임·젖힘)와 팔꿈치 앞 이동은 판단하지 않았어요. 옆 영상도 한 번 찍어 보세요.');
 
