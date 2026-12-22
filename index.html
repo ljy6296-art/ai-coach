@@ -86,6 +86,8 @@ h3{font-size:26px;margin:30px 0 12px}
 .rep .nt{color:var(--mut)}
 #hw{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 #tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}#tips li{background:#fff;border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.5;box-shadow:0 4px 0 #f1e4d8}#tips li span{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-right:8px;vertical-align:1px}#tips .tm span{background:#dff3ea;color:#2f7a58}#tips .tc span{background:#fff0d6;color:#a8701a}
+.cmpt{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--sh)}.cmpt th,.cmpt td{padding:8px 10px;text-align:left;border-bottom:1px solid #eee}.cmpt td.bk{color:#d33;font-weight:700}
+.snaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.snap{all:unset;cursor:pointer;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--sh);display:block}.snap img{width:100%;display:block}.snap p{margin:6px 10px 10px;font-size:14px}
 .hwc{background:#eaf1ff;border-radius:26px;padding:16px 20px;box-shadow:0 6px 0 #d6e2fb}
 .hwc h4{margin:0 0 6px;font-size:20px;color:var(--cy)}.hwc ul{margin:0;padding-left:20px;font-size:16px}
 textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:14px}
@@ -180,6 +182,8 @@ textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;b
   <p id="fatigue"></p>
   <h3>반복별 채점 <small style="font-weight:400;color:var(--mut);font-size:14px">카드를 누르면 그 장면부터 재생</small></h3>
   <div id="reps"></div>
+  <div id="cmp"></div>
+  <div id="snaps"></div>
   <h3>추천 숙제</h3>
   <div id="hw"></div>
   <h3>근거로 보는 체크 <small style="font-weight:400;color:var(--mut);font-size:14px">NSCA·논문 기준</small></h3>
@@ -624,6 +628,8 @@ class MoveAnalyzer {
       if (vals.length < 3 || !Number.isFinite(ref)) { stat('허리 라인 측정 안 됨'); return; }
       const d = pct(vals, 0.9) - ref;
       r.backRound = d;
+      const worst = frs.filter(x => Number.isFinite(x.back)).reduce((a, x) => (!a || x.back > a.back ? x : a), null);
+      if (worst) r.backT = worst.t;
       stat(`허리 말림 ${d > 0 ? '+' : ''}${(d * 100).toFixed(1)}%`);
       if (d > 0.03) add('backround', '허리가 둥글게 말려요 (참고)', `${where} 허리 라인이 기준 자세보다 몸통 길이의 ${(d * 100).toFixed(1)}%만큼 더 바깥으로 휘었어요. 옷·배경에 따라 틀릴 수 있어 점수에는 넣지 않았어요`, 0, 'back');
       else good('허리 라인 유지');
@@ -1396,8 +1402,10 @@ function backShape(a, mw, mh, lm) {
   }
   const d0 = pts[0].d, dN = pts[pts.length - 1].d;
   let dev = -Infinity;
+  // 점마다 직선(엉덩이~등 위쪽)에서 바깥으로 튀어나온 정도(몸통 길이 대비)도 같이 넘김 → 화면에서 튀어나온 구간만 빨갛게
+  const dv = pts.map((p, i) => (p.d - (d0 + (dN - d0) * i / (pts.length - 1))) / len);
   pts.forEach((p, i) => { if (i && i < pts.length - 1) dev = Math.max(dev, p.d - (d0 + (dN - d0) * i / (pts.length - 1))); });
-  return { v: dev / len, pts: pts.map(p => [p.x, p.y]) };
+  return { v: dev / len, pts: pts.map((p, i) => [p.x, p.y, dv[i]]) };
 }
 function detect(src, ms) {
   ms += tsOff;
@@ -1503,9 +1511,24 @@ function drawOverlay(t, lm, info, contour) {
       ctx.lineWidth = (isBad ? 7 : 5) * u;
       ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
     }
-    if (contour && contour.length > 2) { // 허리 라인
-      ctx.strokeStyle = bad.has('backround') ? '#ff3b30' : '#ffd23c'; ctx.lineWidth = 4 * u; ctx.setLineDash([8 * u, 6 * u]);
-      ctx.beginPath(); contour.forEach(([x, y], i) => i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)); ctx.stroke(); ctx.setLineDash([]);
+    if (contour && contour.length > 2) { // 허리 라인: 시작 자세보다 바깥으로 더 휜 구간만 빨간색 (참고)
+      const ref = analyzer?.base?.back, sus = Number.isFinite(ref) && Number.isFinite(info?.back) && info.back - ref > 0.03;
+      ctx.lineWidth = 4 * u; ctx.setLineDash([8 * u, 6 * u]);
+      for (let i = 1; i < contour.length; i++) {
+        const [x0, y0, d0] = contour[i - 1], [x1, y1, d1] = contour[i];
+        const red = sus && Math.max(d0 ?? 0, d1 ?? 0) > ref + 0.02;
+        ctx.strokeStyle = red ? '#ff3b30' : '#ffd23c'; ctx.lineWidth = (red ? 6 : 4) * u;
+        ctx.beginPath(); ctx.moveTo(x0 * W, y0 * H); ctx.lineTo(x1 * W, y1 * H); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (sus) {
+        const pk = contour.reduce((a, p) => ((p[2] ?? 0) > (a[2] ?? 0) ? p : a), contour[0]);
+        ctx.font = `700 ${16 * u}px "Noto Sans KR",sans-serif`;
+        const txt = `허리 말림 의심 +${((info.back - ref) * 100).toFixed(1)}% (참고)`, tw = ctx.measureText(txt).width + 12 * u;
+        const lx = Math.min(Math.max(pk[0] * W - tw / 2, 4), W - tw - 4), ly = Math.max(pk[1] * H - 26 * u, 22 * u);
+        ctx.fillStyle = 'rgba(255,59,48,.92)'; ctx.fillRect(lx, ly - 18 * u, tw, 26 * u);
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, lx + 6 * u, ly + 1 * u);
+      }
     }
     for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
       if (far.has(i)) continue;
@@ -1713,6 +1736,7 @@ async function analyzeFile(file, retry = false) {
     console.log('분석 시간', ((performance.now() - t0) / 1000).toFixed(1) + '초', frames.length + '장');
     $('bar').style.width = '0';
     try { analyzer.offline(); reps = analyzer.reps.slice(); } catch (e) { console.warn('재분석 실패', e); }
+    try { status('자세가 무너진 순간 캡처하는 중…'); await captureMoments(); } catch (e) { console.warn('캡처 실패', e); }
     showResults();
     status(reps.length ? `분석 완료 · ${reps.length}회. 재생하거나 아래 반복 카드를 눌러 보세요.` : '분석은 끝났지만 반복 동작을 찾지 못했어요. 종목 선택과 시작 자세(2초 멈춤)를 확인해 주세요.', reps.length ? 'good' : 'bad');
     $('player').hidden = false;
@@ -1834,6 +1858,30 @@ function stopCam() {
 }
 
 // ---------- 결과 ----------
+// 자세가 무너진 순간 자동 캡처 (영상 분석): 허리 말림 의심이면 가장 많이 휜 순간, 아니면 감점이 큰 반복의 동작 끝 지점
+async function captureMoments() {
+  if (mode !== 'video') return;
+  const cand = reps.filter(r => r.faults.length && r.score !== null).map(r => {
+    const bk = r.faults.some(f => f.key === 'backround') && Number.isFinite(r.backT);
+    return { r, t: bk ? r.backT : r.tPeak, why: bk ? '허리 말림 의심 (참고)' : r.faults.slice().sort((a, b) => b.pen - a.pen)[0].label };
+  }).sort((a, b) => a.r.score - b.r.score).slice(0, 8);
+  const sc = document.createElement('canvas'), k = 360 / Math.max(cv.width, 1);
+  sc.width = Math.round(cv.width * k); sc.height = Math.round(cv.height * k);
+  for (const c of cand) {
+    video.currentTime = Math.min(Math.max(c.t, 0), video.duration - 0.01); await once(video, 'seeked');
+    render(c.t);
+    sc.getContext('2d').drawImage(cv, 0, 0, sc.width, sc.height);
+    c.r.snap = { src: sc.toDataURL('image/jpeg', 0.75), t: c.t, why: c.why };
+  }
+}
+// 반복별 자세 변화 비교 + 캡처 모음
+function renderCompare(ex) {
+  const hasBack = reps.some(r => Number.isFinite(r.backRound));
+  $('cmp').innerHTML = reps.length > 1 ? `<h3>반복별 자세 비교</h3><table class="cmpt"><tr><th>회</th><th>점수</th><th>주요 각도</th>${hasBack ? '<th>허리 곡선 (시작 대비, 참고)</th>' : ''}<th>문제</th></tr>${reps.map(r => `<tr><td>${r.n}</td><td style="color:${scoreInk(r.score)};font-weight:700">${r.score ?? '보류'}</td><td>${esc(r.stats[0] || '')}</td>${hasBack ? `<td class="${r.backRound > 0.03 ? 'bk' : ''}">${Number.isFinite(r.backRound) ? (r.backRound > 0 ? '+' : '') + (r.backRound * 100).toFixed(1) + '%' + (r.backRound > 0.03 ? ' 의심' : '') : '-'}</td>` : ''}<td>${esc(r.faults.map(f => f.label).join(', ') || '좋음')}</td></tr>`).join('')}</table>` : '';
+  const sn = reps.filter(r => r.snap);
+  $('snaps').innerHTML = sn.length ? `<h3>자세가 무너진 순간 <small style="font-weight:400;color:var(--mut);font-size:14px">누르면 그 장면부터 재생</small></h3><div class="snaps">${sn.map(r => `<button class="snap" data-t="${Math.max(0, r.snap.t - 0.5)}"><img src="${r.snap.src}" alt="${r.n}회 캡처"><p><b>${r.n}회</b> · ${esc(r.snap.why)}</p></button>`).join('')}</div>` : '';
+  $('snaps').querySelectorAll('.snap').forEach(b => b.addEventListener('click', () => { if (mode !== 'video') return; $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(+b.dataset.t); }));
+}
 function showResults(isLive = false) {
   const s = analyzer.summary();
   $('results').hidden = false;
@@ -1869,6 +1917,7 @@ function showResults(isLive = false) {
       ${r.faults.map(f => `<p class="bad"><b>${esc(f.label)}</b> ${esc(f.detail)} <small>−${f.pen}</small></p>`).join('')}
       ${r.faults.length ? '' : `<p class="ok">${esc(r.good.join(' · '))}</p>`}
     </button>`).join('');
+  renderCompare(ex);
   $('hw').innerHTML = s.issues.length ? s.issues.map(i => HOMEWORK[i.key] ? `<div class="hwc"><h4>${esc(HOMEWORK[i.key].title)} <small>${i.n}회</small></h4><ul>${HOMEWORK[i.key].items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '').join('')
     : s.count ? '<p>큰 문제 없이 잘했어요. 같은 자세를 유지하면서 무게나 반복을 조금씩 늘려 보세요.</p>' : '<p>반복이 감지되면 여기에 맞춤 숙제가 나와요.</p>';
   const tips = [...(TIPS[$('exercise').value] || TIPS[EXN().kind] || []), ...TIPS._all];

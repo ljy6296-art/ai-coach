@@ -25,8 +25,10 @@ function backShape(a, mw, mh, lm) {
   }
   const d0 = pts[0].d, dN = pts[pts.length - 1].d;
   let dev = -Infinity;
+  // 점마다 직선(엉덩이~등 위쪽)에서 바깥으로 튀어나온 정도(몸통 길이 대비)도 같이 넘김 → 화면에서 튀어나온 구간만 빨갛게
+  const dv = pts.map((p, i) => (p.d - (d0 + (dN - d0) * i / (pts.length - 1))) / len);
   pts.forEach((p, i) => { if (i && i < pts.length - 1) dev = Math.max(dev, p.d - (d0 + (dN - d0) * i / (pts.length - 1))); });
-  return { v: dev / len, pts: pts.map(p => [p.x, p.y]) };
+  return { v: dev / len, pts: pts.map((p, i) => [p.x, p.y, dv[i]]) };
 }
 async function init(d) {
   const txt = await (await fetch('./pose_full_model.js')).text();
