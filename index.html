@@ -119,7 +119,7 @@ textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;b
       <optgroup label="하체"><option value="squat">스쿼트</option><option value="vsquat">V스쿼트 / 핵스쿼트 머신</option><option value="lunge">런지 / 스플릿 스쿼트</option><option value="legpress">레그프레스</option><option value="legext">레그 익스텐션</option><option value="legcurl">레그 컬</option><option value="deadlift">데드리프트 (바닥에서)</option><option value="rdl">루마니안 데드리프트</option></optgroup>
       <optgroup label="등"><option value="pulldown">랫풀다운</option><option value="pullup">턱걸이 / 어시스트 턱걸이 머신</option><option value="seatedrow">시티드 로우 (케이블·머신)</option><option value="row">바벨 / 덤벨 로우</option><option value="armpull">암풀다운 (스트레이트 암)</option></optgroup>
       <optgroup label="가슴"><option value="bench">벤치프레스</option><option value="chestpress">체스트프레스 머신</option><option value="fly">플라이 머신 (펙덱) / 케이블 플라이</option><option value="dipschest">딥스 (가슴, 상체 숙여서)</option></optgroup>
-      <optgroup label="어깨"><option value="ohp">오버헤드 프레스</option><option value="shoulderpress">숄더프레스 머신</option><option value="raise">사이드 레터럴 레이즈</option><option value="frontraise">프론트 레이즈</option></optgroup>
+      <optgroup label="어깨"><option value="ohp">오버헤드 프레스</option><option value="shoulderpress">숄더프레스 머신</option><option value="dbpress">덤벨 숄더프레스</option><option value="raise">사이드 레터럴 레이즈</option><option value="frontraise">프론트 레이즈</option></optgroup>
       <optgroup label="삼두"><option value="pushdown">케이블 푸쉬다운</option><option value="ohext">오버헤드 트라이셉스 익스텐션</option><option value="dipstri">딥스 (삼두, 상체 세워서)</option></optgroup>
       <optgroup label="이두"><option value="curl">덤벨 / 바벨 컬</option><option value="hammer">해머 컬</option><option value="cablecurl">케이블 컬</option><option value="preacher">프리처 컬 (머신·벤치)</option></optgroup></select></label>
     <label>키(cm)<input id="height" type="number" min="120" max="220" value="170"></label>
@@ -320,6 +320,8 @@ const EXERCISES = {
     guide: '머신 옆에서 찍어 주세요.', signal: (f, b) => (f.elbow - b.elbow) / 90, minPeak: 0.35, rest: f => f.elbow < 110 },
   fly: { kind: 'fly', name: '플라이 머신 (펙덱) / 케이블 플라이', views: ['front'], req: UPPER, feet: false, phases: ['모음', '벌림'], con: 1, mover: 'wristX', upper: true,
     guide: '정면에서 찍어 주세요.', signal: (f, b) => (b.wristDX - f.wristDX) / Math.max(b.wristDX, 0.5), minPeak: 0.35, rest: f => f.wristDX > 1.4 },
+  dbpress: { kind: 'ohp', seated: true, dumbbell: true, confirm: fr => maxOf(fr, 'elbow') - minOf(fr, 'elbow') > 35, name: '덤벨 숄더프레스', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
+    guide: '앞에서 찍으면 양팔 균형까지, 옆에서 찍으면 허리 젖힘까지 봐요.', signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.3, rest: f => f.elbow < 120 },
   shoulderpress: { kind: 'ohp', seated: true, confirm: fr => maxOf(fr, 'elbow') - minOf(fr, 'elbow') > 35, name: '숄더프레스 머신', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
     guide: '옆이나 앞에서 찍어 주세요.', signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120 },
   frontraise: { kind: 'frontraise', name: '프론트 레이즈', views: ['side'], req: UPPER, feet: false, phases: ['올림', '내림'], con: 1, mover: 'wristY', upper: true,
@@ -810,6 +812,16 @@ class MoveAnalyzer {
           else good('몸통 고정 좋음');
           swingCheck(12);
         }
+        if (ex.dumbbell) { // 덤벨: 바닥에서 덤벨이 귀~어깨 높이(팔꿈치 약 90°)까지
+          const bot = pct(okF.map(x => front ? Math.max(x.elbowL, x.elbowR) : x.elbow), 0.05);
+          stat(`바닥 팔꿈치 ${r0(bot)}°`);
+          if (bot > 105) add('db_shallow', '덜 내려와요', `팔꿈치가 ${r0(bot)}°까지만 굽혀졌어요 (덤벨이 귀~어깨 높이, 팔꿈치 약 90°까지)`, clamp01((bot - 105) / 30) * 15 + 5, 'arm');
+          else good('충분히 내려옴');
+          if (front) {
+            const bd = pct(okF.map(x => Math.abs(x.elbowL - x.elbowR)), 0.9);
+            if (bd > 20) add('db_uneven', '양팔이 따로 놀아요', `양쪽 팔꿈치 각도가 최대 ${r0(bd)}° 차이 나요 (두 덤벨을 같은 속도·높이로)`, clamp01((bd - 20) / 25) * 10 + 5, 'arm');
+          }
+        }
         if (front) {
           const diff = pct(near.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
           if (diff > 0.08) add('uneven', '좌우 높이가 달라요', `꼭대기에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
@@ -1119,6 +1131,8 @@ const HOMEWORK = {
   kneelock: { title: 'RDL 무릎 잠금', items: ['무릎을 15~30° 살짝 굽힌 채 고정하고 엉덩이만 뒤로', '벽에 엉덩이 대기 힙힌지 연습 10회×2'] },
   neckup: { title: '목 들림', items: ['시선은 1~2m 앞 바닥에 두기', '큐: "턱을 살짝 당겨 뒷목 길게"'] },
   neckdown: { title: '목 숙임', items: ['목은 등과 일직선, 시선은 너무 발밑으로 떨구지 않기', '벽에 등 대고 턱 당기기 10회×2'] },
+  db_shallow: { title: '덤벨 숄더프레스 가동범위', items: ['덤벨이 귀~어깨 높이(팔꿈치 약 90°)까지 내려오게', '무게를 줄여서 끝까지 내렸다가 올리기'] },
+  db_uneven: { title: '양팔 균형', items: ['두 덤벨을 같은 속도로 올리고 같은 높이에서 멈추기', '약한 쪽에 맞춰 무게 고르기, 한 팔씩 번갈아 연습도 좋아요'] },
   dipdeep: { title: '딥스 너무 깊음', items: ['위팔이 바닥과 평행해지는 지점(팔꿈치 약 90°)에서 멈추기', '어깨가 아프면 깊이를 줄이고 어시스트 딥스 머신으로'] },
   dip_lean: { title: '딥스 상체 기울기', items: ['삼두 딥스: 몸을 세우고 다리를 몸 아래로', '가슴 딥스: 20~35°까지만 숙이기'] },
   dip_upright: { title: '가슴 딥스 상체 세움', items: ['다리를 몸 뒤로 보내고 상체를 20~35° 앞으로 숙이기', '팔꿈치는 살짝 바깥으로'] },
@@ -1213,6 +1227,7 @@ const TIPS = {
   chestpress: [{ m: true, t: '팔을 거의 다 펴고, 팔꿈치 90° 안팎까지 돌아오기' }, { m: false, t: '손잡이 높이는 가슴 중간, 어깨가 앞으로 말리지 않게' }],
   fly: [{ m: true, t: '가슴 앞에서 손이 거의 닿을 때까지 모으기' }, { m: false, t: '팔꿈치는 살짝 굽힌 각도 그대로 (정면 영상으로는 각도를 잴 수 없어요)' }, { m: false, t: '어깨는 내리고 가슴을 편 채로' }],
   frontraise: [{ m: true, t: '어깨 높이(80~90°)까지만, 몸 반동 없이' }],
+  dbpress: [{ m: true, t: '덤벨이 귀~어깨 높이(팔꿈치 약 90°)까지 내려오기, 그보다 덜 내려오면 감점' }, { m: true, t: '꼭대기에서 팔꿈치를 거의 다 펴기(160° 이상), 덤벨끼리 부딪힐 필요는 없어요' }, { m: true, t: '앞에서 찍으면 양팔 높이·각도 차이도 봐요 (덤벨은 양팔이 따로 움직여서)' }, { m: true, t: '등받이에 등을 붙이고 허리를 과하게 젖히지 않기' }, { m: true, t: '내릴 때 1.5초 이상 천천히' }],
   dipschest: [{ m: true, t: '위팔이 바닥과 평행(팔꿈치 약 90°)까지 내려가고, 그보다 깊으면 감점 (어깨 앞쪽 부담)' }, { m: true, t: '상체를 앞으로 20~35° 숙이기 (15° 미만·45° 초과 감점)' }, { m: true, t: '위에서 팔꿈치 끝까지 펴기, 내려가는 구간 1.5초 이상' }, { m: false, t: '어깨를 귀 쪽으로 으쓱하지 않기, 팔꿈치는 살짝 바깥으로' }],
   dipstri: [{ m: true, t: '위팔이 바닥과 평행(팔꿈치 약 90°)까지 내려가고, 그보다 깊으면 감점 (어깨 앞쪽 부담)' }, { m: true, t: '상체는 세워서 0~15° (20° 넘으면 감점)' }, { m: true, t: '위에서 팔꿈치 끝까지 펴기, 내려가는 구간 1.5초 이상' }, { m: false, t: '팔꿈치는 몸통 옆으로 모으고 뒤로 보내기, 어깨 으쓱 금지' }],
   pushdown: [{ m: true, t: '팔꿈치를 옆구리에 고정하고 끝까지 펴기' }, { m: true, t: '팔꿈치는 80~90°에서 시작해 170~180°까지 (약 90° 범위). 100° 넘게 덜 올라오거나 160° 전에 멈추면 감점' }, { m: true, t: '위팔(팔꿈치) 움직임은 10° 이내, 15° 넘으면 감점' }, { m: true, t: '상체 반동 없이 아래팔만 움직이기' }, { m: true, t: '상체는 앞으로 10~20° 숙이기 (10° 미만·20° 초과 감점)' }, { m: true, t: '무릎은 3~10° 살짝 굽히기 (쫙 펴서 잠그거나 너무 굽히면 감점)' }],
