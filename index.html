@@ -210,6 +210,13 @@ function ang3(a, b, c) {
 }
 // 양팔 비교는 두 팔 관절이 다 보일 때만 (가려진 팔의 점은 AI가 짐작한 위치라 비교하면 안 됨)
 const bothArmsSeen = f => [13, 14, 15, 16].every(i => f.p[i].v >= 0.6);
+// 두 값이 같이 움직이는 정도 (-1~1)
+const corr = (a, b) => {
+  const m = v => v.reduce((t, x) => t + x, 0) / v.length, ma = m(a), mb = m(b);
+  let ab = 0, aa = 0, bb = 0;
+  a.forEach((x, i) => { ab += (x - ma) * (b[i] - mb); aa += (x - ma) ** 2; bb += (b[i] - mb) ** 2; });
+  return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
+};
 function pct(arr, p) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y);
   if (!a.length) return NaN;
@@ -448,7 +455,10 @@ class MoveAnalyzer {
     f.useMin = this.base?.view === 'front' || (!this.base && this.o.view === 'front');
     f.elbowUse = f.useMin ? Math.min(f.elbowL, f.elbowR) : f.elbow;
     // 한쪽 팔이 계속 안 보이는 영상(한 팔 운동·먼 쪽 팔 가려짐)은 보이는 손만으로 높이를 잼
-    if (this.oneArm) { f.wristYavg = f.wristYtop = f.wristYlow = f.wristY; f.elbowTop = f.elbow; f.topL = side === 'L'; }
+    if (this.oneArm) {
+      f.elbowTop = f.elbow; f.topL = side === 'L';
+      if (!this.bothHands) f.wristYavg = f.wristYtop = f.wristYlow = f.wristY;
+    }
     return f;
   }
 
@@ -472,12 +482,20 @@ class MoveAnalyzer {
     this.buf.push(f);
     while (this.buf.length && f.t - this.buf[0].t > 0.8) this.buf.shift();
     if (f.t - this.buf[0].t < 0.6 || this.buf.length < 8) return;
-    const b = this._makeBase(this.buf);
+    let b = this._makeBase(this.buf);
+    if (this._needOneSide(b)) { // 대각선이면 보이는 쪽 팔만으로 다시 잼
+      this.oneArm = this.bothHands = true; this.base = { side: b.side, facing: b.facing, view: b.view };
+      this.buf = this.buf.map(x => { const g = this._metrics(x.p); if (x.wl) this._metrics3D(g, x.wl); return Object.assign(x, g); });
+      this.base = null; b = this._makeBase(this.buf);
+    }
     if (range(this.buf.map(x => this.ex.signal(x, b))) > 0.06) return;
     if (!this.ex.rest(this.buf[this.buf.length - 1])) return;
     this.base = b;
     this.state = 'rest'; this.lastRestT = f.t;
   }
+
+  // 대각선에서는 카메라에 가까운 한쪽만 잼 (2026-12-23 트레이너 기준: 가려진 쪽 팔꿈치·무릎·발목은 제대로 안 잡힘). 정면은 양쪽 다 잼
+  _needOneSide(b) { return b.view === 'diag' && this.ex.upper && !this.oneArm; }
 
   _makeBase(fr) {
     const m = k => median(fr.map(b => b[k]));
@@ -604,6 +622,9 @@ class MoveAnalyzer {
     const near = okF.filter(x => x.s >= c.peak * 0.85);   // 동작 끝 근처
     const restish = okF.filter(x => x.s <= c.peak * 0.45);  // 시작/끝 근처
     const ph1 = okF.filter(x => x.t <= c.tPeak);
+    // 턱걸이·랫풀다운에서 팔을 다 편 순간은 반복과 반복 사이에 있어서, 바로 앞 쉬는 구간까지 봄
+    const hangFrom = Math.max(this.reps[this.reps.length - 1]?.tEnd ?? -Infinity, c.tStart - 1.5);
+    const hang = () => restish.concat(this.all.filter(x => x.ok && x.t >= hangFrom && x.t < c.tStart && x.s <= c.peak * 0.45).map(x => b.view === 'side' ? sideFix(x) : with3D(x, b.view === 'front')));
     const r = {
       n: this.reps.length + 1, ex: o.exercise, view: b.view, conf,
       tStart: c.tStart, tPeak: c.tPeak, tEnd: c.tEnd,
@@ -680,7 +701,7 @@ class MoveAnalyzer {
       if (c.partial) return;
       // 근거(2026-12-19): ACSM 2009 보통 속도 1~2초, Schoenfeld 2015 반복 0.5~8초면 근비대 차이 없음 → 1초 미만만 감점
       // 2026-12-21 사용자 기준: 모든 종목 이완(내리는·돌아오는 구간)은 1.5초 이상. 1초 미만 −8, 1~1.5초 −5
-      if (ecc < 1.5) add('tempo', `${eccName} 속도가 너무 빨라요`, `${ecc.toFixed(1)}초 (1.5초 이상, 2~3초 권장)`, ecc < 1 ? 8 : 5, null);
+      if (Math.round(ecc * 10) < 15) add('tempo', `${eccName} 속도가 너무 빨라요`, `${ecc.toFixed(1)}초 (1.5초 이상, 2~3초 권장)`, ecc < 1 ? 8 : 5, null);
       else if (ecc < 2) good(`${eccName} 속도 ${ecc.toFixed(1)}초 (괜찮아요, 2~3초면 더 좋아요)`);
       else good(`${eccName} 속도 조절 (${ecc.toFixed(1)}초)`);
     };
@@ -888,7 +909,7 @@ class MoveAnalyzer {
           else if (diff > 0.08) add('uneven', '좌우 높이가 달라요', `꼭대기에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
           else good('좌우 균형 좋음');
         }
-        const kMin = pct(ph1.map(x => side ? x.knee : Math.min(x.kneeL, x.kneeR)), 0.1); // 옆모습은 카메라 쪽 다리만
+        const kMin = pct(ph1.map(x => b.view === 'front' ? Math.min(x.kneeL, x.kneeR) : x.knee), 0.1); // 옆·대각선은 카메라 쪽 다리만
         if (!ex.seated && Number.isFinite(kMin) && kMin < 155) add('legdrive', '무릎 반동을 써요', `밀어 올릴 때 무릎이 ${r0(kMin)}°까지 굽혀졌어요 (스트릭트 프레스라면 다리 고정)`, 8, 'knee');
         tempoCheck(0.8);
         break;
@@ -910,7 +931,7 @@ class MoveAnalyzer {
       case 'pulldown': {
         const eMin = pct(near.map(x => x.elbowTop), 0.1);
         const barH = pct(near.map(x => (x.shY - x.wristYtop) / b.armLen), 0.1); // 바닥 지점에서 손이 어깨보다 얼마나 위인지
-        const top = pct(restish.map(x => x.elbowTop), 0.9);
+        const top = pct(hang().map(x => x.elbowTop), 0.95);
         stat(`당긴 팔꿈치 ${r0(eMin)}° · 위 팔꿈치 ${r0(top)}°`);
         if (barH > 0.3 || eMin > 90) add('pull_rom', '덜 당겨요', `바가 턱 아래(윗가슴)까지 오지 않았어요 (팔꿈치 ${r0(eMin)}°, 90° 이하까지)`, clamp01(Math.max((barH - 0.3) / 0.3, (eMin - 90) / 40)) * 20 + 5, 'arm');
         else good('끝까지 당김');
@@ -992,7 +1013,7 @@ class MoveAnalyzer {
         break;
       }
       case 'pullup': {
-        const eMin = pct(near.map(x => x.elbowTop), 0.1), top = pct(restish.map(x => x.elbowTop), 0.95);
+        const eMin = pct(near.map(x => x.elbowTop), 0.1), top = pct(hang().map(x => x.elbowTop), 0.95);
         stat(`당긴 팔꿈치 ${r0(eMin)}° · 내려온 팔꿈치 ${r0(top)}°`);
         if (eMin > 90) add('pull_rom', '덜 올라가요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (턱이 손잡이 높이까지)`, clamp01((eMin - 90) / 40) * 20 + 5, 'arm');
         else {
@@ -1130,7 +1151,10 @@ class MoveAnalyzer {
     const vis = ids => median(fr.map(f => Math.min(...ids.map(i => f.p[i].v))));
     const [aL, aR] = arm.map(vis), [lL, lR] = leg.map(vis);
     const side = (this.ex.upper ? aL - aR : lL - lR) >= 0 ? 'L' : 'R';
-    this.oneArm = this.ex.upper && Math.min(aL, aR) < 0.35 && Math.max(aL, aR) > 0.6;
+    this.oneArm = this.ex.upper && (this.oneSide || (Math.min(aL, aR) < 0.35 && Math.max(aL, aR) > 0.6));
+    // 대각선이라도 두 손이 잘 보이고 같이 움직이면 횟수(손 높이)는 두 손으로 셈. 각도는 한쪽만
+    const lift = w => fr.map(f => f.p[w].y - f.p[w - 4].y); // 손목 - 어깨 높이
+    this.bothHands = !!this.oneSide && Math.min(aL, aR) >= 0.5 && corr(lift(15), lift(16)) >= 0.5;
     const base = this.base, facing = fr.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1;
     this.base = { side, facing, view: base?.view };
     this.all = this.all.map(f => {
@@ -1147,7 +1171,7 @@ class MoveAnalyzer {
   }
 
   offline() {
-    const ex = this.ex;
+    const ex = this.ex, liveBase = this.base;
     this._fixSide();
     const okAll = this.all.filter(f => f.ok);
     if (okAll.length < 10) return;
@@ -1166,6 +1190,7 @@ class MoveAnalyzer {
     this.base = this._makeBase(restF);
     this.base.facing = okAll.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1;
     if (keepBase && this.o.view === 'auto' && ex.views.length > 1) { this.base.view = keepBase.view; this.base.viewMismatch = keepBase.viewMismatch; }
+    if (this._needOneSide(this.base)) { this.oneSide = true; this.base = liveBase; this.offline(); return; } // 대각선으로 확인되면 보이는 쪽만으로 처음부터 다시 잼
     // 처음부터 다시
     this.reps = []; this.state = 'rest'; this.cur = null; this.buf = []; this.lastRestT = this.all[0].t; this.trough = undefined;
     const frames = this.all; this.all = [];
@@ -1584,8 +1609,8 @@ function drawOverlay(t, lm, info, contour) {
     const bad = new Set();
     if (rep) rep.faults.forEach(f => { (FAULT_BONES[f.joint] || []).forEach(b => bad.add(b.join('-'))); if (f.key === 'backround' || f.key === 'backsus') bad.add('backround'); });
     ctx.lineCap = 'round';
-    // 옆모습: 카메라 반대쪽 팔·다리는 가려져서 틀린 위치가 나오므로 그리지 않고 각도도 재지 않음 (런지는 앞뒤 다리가 다 필요해서 예외)
-    const far = new Set(analyzer?.base?.view === 'side' && analyzer?.o?.exercise !== 'lunge' && info?.side ? (info.side === 'L' ? [12, 14, 16, 24, 26, 28, 30, 32] : [11, 13, 15, 23, 25, 27, 29, 31]) : []);
+    // 옆·대각선: 카메라 반대쪽 팔·다리는 가려져서 틀린 위치가 나오므로 그리지 않고 각도도 재지 않음 (런지는 앞뒤 다리가 다 필요해서 예외)
+    const far = new Set(['side', 'diag'].includes(analyzer?.base?.view) && analyzer?.o?.exercise !== 'lunge' && info?.side ? (info.side === 'L' ? [12, 14, 16, 24, 26, 28, 30, 32] : [11, 13, 15, 23, 25, 27, 29, 31]) : []);
     for (const [a, b] of BONES) {
       if ((lm[a].visibility ?? 1) < 0.3 || (lm[b].visibility ?? 1) < 0.3) continue;
       if (far.has(a) || far.has(b)) continue;
@@ -1637,7 +1662,8 @@ function drawOverlay(t, lm, info, contour) {
           label(`${Math.round(info.elbowR)}°`, P(14)[0] - 64 * u, P(14)[1]);
         } else {
           const S = L.E === 13 ? 11 : 12;
-          label(`팔꿈치 ${Math.round(info.elbow)}°`, P(L.E)[0] + 14 * u, P(L.E)[1]);
+          const elb = view === 'diag' && ['pullup', 'pulldown'].includes(analyzer.ex.kind || exk) ? info.elbowTop : info.elbow; // 채점에 쓰는 값과 같게
+          label(`팔꿈치 ${Math.round(elb)}°`, P(L.E)[0] + 14 * u, P(L.E)[1]);
           label(`어깨 ${Math.round(info.shFlex)}°`, P(S)[0] + 14 * u, P(S)[1] - 12 * u);
           if (exk !== 'bench') label(`상체 ${Math.round(info.lean)}°`, P(L.H)[0] + 14 * u, P(L.H)[1]);
         }
@@ -1979,8 +2005,8 @@ function showResults(isLive = false) {
   const viewTxt = VIEW_NAME[s.view] || '-';
   const warn = [];
   const ex = EXN();
-  if (s.viewMismatch) warn.push(`${ex.name}은(는) ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 지금 영상은 방향이 달라 일부 항목만 채점했어요.`);
-  else if (s.view === 'diag') warn.push('대각선 영상이라 각도는 3D로 추정했어요(5~10° 오차 가능). 바와 몸 사이 거리, 목·허리 라인처럼 옆에서만 보이는 항목은 채점하지 않았어요.');
+  if (s.viewMismatch && !(s.view === 'diag' && ex.views.length > 1)) warn.push(`${ex.name}은(는) ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 지금 영상은 방향이 달라 일부 항목만 채점했어요.`);
+  else if (s.view === 'diag') warn.push(`대각선 영상이라 ${$('exercise').value === 'lunge' ? '' : '카메라에 가까운 한쪽만 재고, '}각도는 3D로 추정했어요(5~10° 오차 가능). 바와 몸 사이 거리, 목·허리 라인처럼 옆에서만 보이는 항목과 좌우 비교는 채점하지 않았어요.`);
   if (!isLive && s.quality < 0.6) warn.push(`몸이 잘 보인 프레임이 ${Math.round(s.quality * 100)}%뿐이에요. ${ex.feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 나오게, 밝은 곳에서 찍으면 더 정확해요.`);
   if (s.armLost) warn.push('팔이 몸이나 머리에 가려져 손 위치를 자주 놓쳤어요. 횟수가 틀릴 수 있어서 점수는 내지 않았어요. 옆이나 앞쪽 대각선에서, 카메라를 고정하고 다시 찍어 주세요.');
   if (!s.count) warn.push(`반복 동작을 찾지 못했어요. 종목이 "${ex.name}"이 맞는지, 시작 자세에서 1~2초 멈춘 장면이 있는지 확인해 주세요.`);
