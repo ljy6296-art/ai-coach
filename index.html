@@ -1021,7 +1021,7 @@ class MoveAnalyzer {
         stat(`끝 위팔 각도 ${r0(sEnd)}° · 팔꿈치 ${r0(eLow)}°`);
         if (sEnd > 35) add('pull_rom', '덜 당겨요', `팔이 몸통과 ${r0(sEnd)}°에서 멈췄어요 (손이 허벅지 앞까지)`, clamp01((sEnd - 35) / 30) * 15 + 5, 'arm');
         else good('끝까지 당김');
-        if (eLow < 135) add('elbowbend', '팔꿈치를 굽혀요', `팔꿈치가 ${r0(eLow)}°까지 굽었어요 (거의 편 채로, 등으로만 당기기)`, clamp01((135 - eLow) / 30) * 15 + 5, 'arm');
+        if (eLow < 125) add('elbowbend', '팔꿈치를 굽혀요', `팔꿈치가 ${r0(eLow)}°까지 굽었어요 (거의 편 채로, 125° 이상 유지하고 등으로만 당기기)`, clamp01((125 - eLow) / 30) * 15 + 5, 'arm');
         swingCheck(15);
         tempoCheck(1.0);
         break;
