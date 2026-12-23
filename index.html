@@ -208,6 +208,8 @@ function ang3(a, b, c) {
   const n = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y) || 1;
   return Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / n))) * D;
 }
+// 양팔 비교는 두 팔 관절이 다 보일 때만 (가려진 팔의 점은 AI가 짐작한 위치라 비교하면 안 됨)
+const bothArmsSeen = f => [13, 14, 15, 16].every(i => f.p[i].v >= 0.6);
 function pct(arr, p) {
   const a = arr.filter(v => Number.isFinite(v)).sort((x, y) => x - y);
   if (!a.length) return NaN;
@@ -876,13 +878,14 @@ class MoveAnalyzer {
           if (bot > 105) add('db_shallow', '덜 내려와요', `팔꿈치가 ${r0(bot)}°까지만 굽혀졌어요 (${ex.dumbbell ? '덤벨이 귀~어깨 높이' : ex.seated ? '손잡이가 어깨 높이' : '바가 쇄골 앞'}, 팔꿈치 약 90°까지)`, clamp01((bot - 105) / 30) * 15 + 5, 'arm');
           else good('충분히 내려옴');
           if (front && ex.dumbbell) {
-            const bd = pct(okF.map(x => Math.abs(x.elbowL - x.elbowR)), 0.9);
+            const seen = okF.filter(bothArmsSeen), bd = seen.length < okF.length * 0.5 ? NaN : pct(seen.map(x => Math.abs(x.elbowL - x.elbowR)), 0.9);
             if (bd > 20) add('db_uneven', '양팔이 따로 놀아요', `양쪽 팔꿈치 각도가 최대 ${r0(bd)}° 차이 나요 (두 덤벨을 같은 속도·높이로)`, clamp01((bd - 20) / 25) * 10 + 5, 'arm');
           }
         }
         if (front) {
-          const diff = pct(near.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
-          if (diff > 0.08) add('uneven', '좌우 높이가 달라요', `꼭대기에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
+          const seen = near.filter(bothArmsSeen), diff = pct(seen.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
+          if (seen.length < near.length * 0.5) stat('좌우 높이는 한쪽 팔이 가려져 못 쟀어요');
+          else if (diff > 0.08) add('uneven', '좌우 높이가 달라요', `꼭대기에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
           else good('좌우 균형 좋음');
         }
         const kMin = pct(ph1.map(x => side ? x.knee : Math.min(x.kneeL, x.kneeR)), 0.1); // 옆모습은 카메라 쪽 다리만
@@ -920,8 +923,9 @@ class MoveAnalyzer {
           else good('몸통 고정 좋음');
         }
         if (front && b.wristYlow < b.shY + b.armLen * 0.1) { // 양손 다 위에 있을 때만 (한 팔이면 건너뜀)
-          const diff = pct(near.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
-          if (diff > 0.08) add('uneven', '좌우로 기울어요', `당긴 지점에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
+          const seen = near.filter(bothArmsSeen), diff = pct(seen.map(x => Math.abs(x.wristDiff) / b.armLen), 0.9);
+          if (seen.length < near.length * 0.5) stat('좌우 높이는 한쪽 팔이 가려져 못 쟀어요');
+          else if (diff > 0.08) add('uneven', '좌우로 기울어요', `당긴 지점에서 양손 높이가 팔 길이의 ${r0(diff * 100)}%만큼 차이 나요`, clamp01((diff - 0.08) / 0.12) * 15 + 5, 'arm');
           else good('좌우 균형 좋음');
         }
         tempoCheck(1.0);
