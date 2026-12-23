@@ -2,99 +2,249 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AI 운동 자세 코치</title>
 <meta name="claude:search" content="스쿼트, 데드리프트, 벤치프레스, 프레스, 로우, 컬, 레터럴 레이즈 같은 프리웨이트 영상을 올리거나 카메라로 비추면 AI가 관절을 찾아 반복마다 점수, 관절 각도, 속도 감소를 채점하는 자세 분석 도구. 관절선이 그려진 영상과 반복별 피드백, 교정 숙제를 보여 준다. 운동 폼 체크, 홈트 코치 앱과 비슷하다.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/coach-core.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:J;src:url(fonts/jual.woff2) format("woff2");font-display:swap}@font-face{font-family:J;src:url(fonts/jua.woff2) format("woff2");font-display:swap}
-@font-face{font-family:G;src:url(fonts/gdl.woff2) format("woff2");font-display:swap}@font-face{font-family:G;src:url(fonts/gd.woff2) format("woff2");font-display:swap}
-:root{color-scheme:light;--bg:#FFF6EC;--card:#fff;--ink:#4a3b35;--mut:#8a776d;--line:#f3e3d6;--acc:#ff7a59;--acc2:#ffcf5c;--mint:#8fd3b6;--cy:#4a74d9;--bad:#e2575b;--sh:0 6px 0 #ffe1cc}
+/* 글꼴: SUIT(OFL)를 필요한 글자만 추려 이름을 바꾼 것. 라이선스는 fonts/OFL.txt */
+@font-face{font-family:Coach;src:url(fonts/coach-rest.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+AC00-D7A3}
+@font-face{font-family:CoachCore;src:url(fonts/coach-core.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;
+  --ink:#16191d;--mut:#535b64;--rule:#d9dee3;--paper:#fff;--soft:#f2f4f6;
+  --warn:#ffc21a;--warn-ink:#3d2c00;--warn-soft:#fff4d1;--bad:#cf2417;--bad-soft:#fdeae8;--good:#0a6b3d;
+  --r:10px;--ease:cubic-bezier(.16,1,.3,1)}
+/* 부위 = 노선색 */
+:root,[data-part="하체"]{--line:#00793b;--deep:#005c2c;--tint:#e8f4ec}
+[data-part="등"]{--line:#1f4fd8;--deep:#163da9;--tint:#eaeffc}
+[data-part="가슴"]{--line:#8436a5;--deep:#662681;--tint:#f5ebf9}
+[data-part="어깨"]{--line:#006c88;--deep:#005167;--tint:#e5f2f6}
+[data-part="삼두"]{--line:#7d5120;--deep:#603c14;--tint:#f6efe6}
+[data-part="이두"]{--line:#b81c6c;--deep:#901251;--tint:#fcebf3}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 G,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-b,strong,h1,h2,h3,h4,.btn,.sc,.kpi b,#headline{font-family:J,G,sans-serif;font-weight:normal}
-header{padding:26px 16px 0;position:relative;overflow:hidden}
-header:before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;background:#ffe3d3;right:8%;top:-190px}
-header:after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;background:#dff3ea;left:-60px;bottom:-70px}
-header>*{position:relative;z-index:1}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-header .wrap{padding:0}
-.top{display:flex;align-items:center;gap:16px}
-.mascot{flex:none;width:92px;height:96px}
-h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0 0 6px;color:var(--acc)}
-h1 span{color:var(--ink)}
-header p{margin:0 0 16px;color:var(--mut);max-width:62ch}
-.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px 18px;background:var(--card);border-radius:28px;box-shadow:var(--sh);margin-bottom:22px}
-.controls label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
-select,input[type=number]{font:inherit;font-size:16px;height:46px;border-radius:16px;border:2px solid var(--line);background:#fffaf5;color:var(--ink);padding:0 12px}
-input[type=number]{width:96px}
-.btn{font-size:18px;height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .12s}
-.btn:hover{transform:translateY(-2px)}
-.btn.main{background:var(--acc);color:#fff;box-shadow:0 5px 0 #e0603f}
-.btn.alt{background:var(--acc2);color:#5b3a1a;box-shadow:0 5px 0 #f0b43a}
-.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line)}
-.btn:focus-visible,select:focus-visible,input:focus-visible,.rep:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
-#stagewrap{padding:0 0 22px}
-.stage{position:relative;max-width:1240px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
-.screen{position:relative;background:#4a3b35;border-radius:32px;overflow:hidden;min-height:340px;display:grid;place-items:center;border:6px solid #fff;box-shadow:var(--sh)}
-#cv{max-width:100%;max-height:72vh;display:none}
-.stage.on #cv{display:block}
-.stage.on .empty{display:none}
-.empty{color:#f3e3d6;text-align:center;padding:28px}
-.empty svg{width:min(200px,46%);height:auto}
-.empty b{display:block;font-size:22px;margin:8px 0 4px;color:#fff}
-#stagewrap.drag .screen{outline:4px dashed var(--acc);outline-offset:4px}
-#bar{position:absolute;left:0;bottom:0;height:8px;background:var(--acc2);width:0;transition:width .2s;border-radius:0 8px 8px 0}
-#status{color:var(--ink);font-size:16px;margin:12px 4px 0;min-height:24px}
-#status[data-kind=bad]{color:var(--bad)}#status[data-kind=good]{color:#2f9a6c}
-#player{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-#player[hidden],label[hidden]{display:none}
-#player input[type=range]{flex:1 1 160px;accent-color:var(--acc);height:44px}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 1rem/1.55 CoachCore,Coach,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;caret-color:var(--line)}
+::selection{background:var(--line);color:#fff}
+h1,h2,h3,h4,p,dl,dd,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+h2,h3{font-weight:800;line-height:1.3;letter-spacing:-.02em;text-wrap:balance}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wrap{max-width:1160px;margin:0 auto;padding:0 16px}
+
+/* 머리띠 */
+.band{background:var(--line);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 20px;transition:background-color .25s var(--ease)}
+.band :focus-visible{outline-color:#fff}
+h1{font-size:1.625rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.claim{margin-top:8px;max-width:34em;font-size:1rem;line-height:1.5}
+.priv{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.875rem;font-weight:600}
+.priv svg{width:20px;height:20px}
+#nowex{display:none}
+.sample{margin-top:18px}
+.sample figcaption{font-size:.875rem;font-weight:600;margin-top:10px}
+body:not([data-state=idle]) :is(.claim,.priv,.sample){display:none}
+body:not([data-state=idle]) .band{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}
+body:not([data-state=idle]) .band .wrap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+body:not([data-state=idle]) h1{font-size:1rem;font-weight:700;letter-spacing:-.01em}
+body:not([data-state=idle]) #nowex{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.02em}
+
+/* 노선: 한 세트 = 한 줄, 한 회 = 한 역 */
+.rail{position:relative;display:flex;min-width:100%;width:max-content}
+.rail:before{content:"";position:absolute;left:0;right:0;top:19px;height:8px;border-radius:4px;background:var(--rail,var(--line))}
+.stn{all:unset;box-sizing:border-box;position:relative;flex:1 0 42px;display:grid;justify-items:center;gap:4px;font-size:.8125rem;font-weight:600;color:var(--lab,var(--mut));font-variant-numeric:tabular-nums}
+button.stn{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dot{box-sizing:border-box;width:36px;height:36px;margin-top:5px;border-radius:50%;display:grid;place-items:center;background:#fff;border:4px solid var(--rail,var(--line));color:var(--ink);font-size:.9375rem;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;transition:transform .18s var(--ease)}
+#line .dot.c3{font-size:.8125rem}
+.dot.warn{background:var(--warn);border-color:var(--warn-ink);color:var(--warn-ink)}
+.dot.bad{background:var(--bad);border-color:#7d0f07;color:#fff}
+.dot.hold{background:var(--soft);border:3px dashed #6d7680;color:var(--mut);font-size:.6875rem}
+button.stn:hover .dot{transform:scale(1.1)}
+button.stn:focus-visible{outline:none}button.stn:focus-visible .dot{outline:3px solid var(--ink);outline-offset:2px}
+.sample .rail{--rail:#fff;--lab:#fff}
+.sample .dot{border-color:#fff}.sample .dot.ok{color:var(--deep)}
+.sample .dot.warn{border-color:#fff}
+#line{overflow-x:auto;overflow-y:hidden;padding:22px 0 4px;margin-top:6px;scrollbar-width:none;position:relative}
+#line::-webkit-scrollbar{display:none}
+#line .rail{min-height:64px}
+#line .none{position:absolute;top:58px;left:0;font-size:.875rem;color:var(--mut)}
+#train{position:absolute;left:-9px;top:-17px;width:18px;height:20px;fill:var(--ink);will-change:transform;z-index:2}
+.pop .dot{animation:pop .35s var(--ease)}
+@keyframes pop{from{transform:scale(.3)}}
+
+/* 화면 짜임 */
+main.wrap{display:grid;gap:28px;padding-top:22px;padding-bottom:48px}
+body:not([data-state=idle]) main.wrap{padding-top:14px}
+body[data-state=idle] main.wrap{padding-bottom:190px}
+body[data-state=work] #setup,body[data-state=done]:not([data-setup=open]) #setup{display:none}
+body:not([data-state=idle]) #stagewrap{order:-1}
+#setup>*+*{margin-top:22px}
+#setup h2{font-size:1.25rem}
+
+/* 부위·종목 고르기 */
+.parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:14px}
+.parts label{display:grid;justify-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.parts span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:4px solid var(--line);color:var(--line);background:#fff;font-size:.9375rem;font-weight:800;letter-spacing:-.03em;transition:background-color .15s,color .15s}
+.parts label:hover span{background:var(--tint)}
+.parts input:checked+span{background:var(--line);color:#fff}
+.parts input:focus-visible+span,.exs input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+.exs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.exs label{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.exs span{display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:var(--r);border:1.5px solid #b9c1c9;font-size:.9375rem;font-weight:600;line-height:1.3;transition:background-color .15s,border-color .15s}
+.exs label:hover span{border-color:var(--line);background:var(--tint)}
+.exs input:checked+span{background:var(--line);border-color:var(--line);color:#fff;font-weight:700}
+
+/* 찍는 법 */
+.guide{background:var(--tint);border-radius:var(--r);padding:16px;transition:background-color .25s var(--ease)}
+.gtop{display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;align-items:center}
+.gtop svg{width:100%;height:auto;display:block}
+.guide h2{font-size:1.0625rem}
+.exg{margin-top:4px;font-weight:700;color:var(--deep);line-height:1.45}
+.guide ol{margin-top:8px;font-size:.9375rem;display:grid;gap:4px}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:.9375rem}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:8px;height:8px;margin:-4px 4px 0 auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;transition:transform .18s var(--ease)}
+.opts>summary{white-space:nowrap}#optsum{white-space:normal}
+details[open]>summary:after{transform:translateY(4px) rotate(225deg)}
+.guide details{font-size:.9375rem;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent)}
+.guide .gtop+details{margin-top:14px}
+.guide details:last-child{margin-bottom:-10px}
+.guide details ul{display:grid;gap:4px;padding-bottom:12px}
+.dash li{padding-left:14px;position:relative}.dash li:before{content:"";position:absolute;left:1px;top:.65em;width:5px;height:5px;border-radius:50%;background:var(--line)}
+.lim{padding-bottom:14px;line-height:1.6;max-width:68ch}
+
+/* 설정 */
+.opts{border:1.5px solid var(--rule);border-radius:var(--r);padding:2px 16px}
+#optsum{font-weight:500;color:var(--mut);font-size:.875rem;line-height:1.35}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:6px 0 16px}
+.fields>label{display:grid;gap:5px;font-size:.875rem;font-weight:600;color:var(--mut);align-content:start}
+select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%;height:46px;border-radius:8px;border:1.5px solid #8b949d;background-color:#fff;color:var(--ink);padding:0 10px}
+.fields .chk{display:flex;align-items:center;gap:10px;font-size:1rem;color:var(--ink);min-height:44px;align-self:end}
+.chk input{width:22px;height:22px;accent-color:var(--line);margin:0}
+
+/* 버튼 */
+.btn{appearance:none;font:inherit;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid #8b949d;min-height:48px;padding:0 16px;border-radius:var(--r);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
+.btn:hover{background:var(--soft);border-color:var(--ink)}
+.btn:active{background:var(--rule)}
+.btn.main{background:var(--line);border-color:var(--line);color:#fff;font-weight:800}
+.btn.main:hover{background:var(--deep);border-color:var(--deep)}
+.btn.main:active{background:var(--ink)}
+.btn:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+
+/* 영상 */
+.screen{position:relative;background:#101316;border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
+#cv{display:none;max-width:100%;max-height:64vh;max-height:64svh}
+.stage.on #cv{display:block}.stage.on .empty{display:none}
+.stage:not(.on) :is(#line,#player){display:none}
+.empty{width:100%;min-height:340px;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:28px;background:var(--tint);color:var(--ink);border:2px dashed var(--line);border-radius:var(--r)}
+.empty svg{width:44px;height:44px;color:var(--line);margin-bottom:6px}
+.empty b{font-size:1.125rem;font-weight:800}
+.drag .empty,.drag .screen{outline:4px solid var(--line);outline-offset:3px}
+#player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:8px}
+#player input{width:100%;height:44px;accent-color:var(--line);margin:0}
 #player select{width:auto}
-.guide{color:var(--ink);background:#e3f6ec;border-radius:32px;padding:22px 24px;align-self:start;box-shadow:0 6px 0 #cdebdc}
-.guide h2{font-size:24px;margin:0 0 8px;color:#2f9a6c}.guide .exg{margin:0 0 10px;font-size:18px;font-family:J,G,sans-serif;color:#e0603f}.guide details{margin-top:12px;font-size:15px;color:var(--mut)}.guide summary{cursor:pointer;min-height:32px;font-family:J,G,sans-serif;color:#2f9a6c}.guide details ul{margin:6px 0 0;padding-left:18px}
-.guide ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:16px}
-.guide .lim{font-size:14px;color:var(--mut);margin:14px 0 0;background:#fff;border-radius:20px;padding:12px 14px}
-.guide .lim b{color:var(--ink)}
-main{padding:10px 0 48px}
-#headline{font-size:clamp(28px,3.8vw,38px);line-height:1.2;margin:8px 0 16px;color:var(--acc)}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
-.kpi{background:var(--card);border-radius:26px;padding:16px 18px;box-shadow:var(--sh);text-align:center}
-.kpi:first-child{background:var(--acc2);box-shadow:0 6px 0 #f0b43a}.kpi:first-child span{color:#7a5524}
-.kpi:nth-child(2){background:#ffe3d3}
-.kpi b{display:block;font-size:36px;line-height:1.1}
-.kpi span{font-size:14px;color:var(--mut)}
-#warn p{margin:8px 0;padding:12px 16px;border-radius:20px;background:#fff6dc;font-size:15px}
-#fatigue:not(:empty){margin:10px 0;padding:12px 16px;border-radius:20px;background:#fff0f0;color:var(--bad)}
-h3{font-size:26px;margin:30px 0 12px}
-#reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.rep{all:unset;cursor:pointer;background:var(--card);border-radius:26px;padding:16px 18px;display:block;box-shadow:var(--sh);transition:transform .12s}
-.rep:hover{transform:translateY(-3px)}
-.rh{display:flex;justify-content:space-between;align-items:center}
-.no{font-family:J,G,sans-serif;color:var(--mut);font-size:20px}
-.sc{font-size:40px;line-height:1}
-.vb{position:relative;height:26px;background:#fff3ea;border-radius:999px;margin:10px 0;overflow:hidden}
-.vb i{position:absolute;inset:0 auto 0 0;background:var(--mint);border-radius:999px}
-.vb em{position:relative;font-style:normal;font-size:14px;padding-left:12px;line-height:26px}
-.mt{font-size:14px;color:var(--mut)}
-.rep p{margin:8px 0 0;font-size:15px}
-.rep .bad{background:#fff0f0;border-radius:14px;padding:6px 10px}
-.rep .bad b{color:var(--bad)}
-.rep .ok{background:#e3f6ec;color:#2f9a6c;border-radius:14px;padding:6px 10px}
-.rep small{color:var(--mut)}
-.rep .nt{color:var(--mut)}
-#hw{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-#tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}#tips li{background:#fff;border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.5;box-shadow:0 4px 0 #f1e4d8}#tips li span{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-right:8px;vertical-align:1px}#tips .tm span{background:#dff3ea;color:#2f7a58}#tips .tc span{background:#fff0d6;color:#a8701a}
-.cmpt{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--sh)}.cmpt th,.cmpt td{padding:8px 10px;text-align:left;border-bottom:1px solid #eee}.cmpt td.bk{color:#d33;font-weight:700}
-.snaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.snap{all:unset;cursor:pointer;background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--sh);display:block}.snap img{width:100%;display:block}.snap p{margin:6px 10px 10px;font-size:14px}
-.hwc{background:#eaf1ff;border-radius:26px;padding:16px 20px;box-shadow:0 6px 0 #d6e2fb}
-.hwc h4{margin:0 0 6px;font-size:20px;color:var(--cy)}.hwc ul{margin:0;padding-left:20px;font-size:16px}
-textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:14px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.foot{font-size:14px;color:var(--mut);margin-top:26px}
-@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mascot{width:70px;height:74px}}
-@media(prefers-reduced-motion:reduce){#bar,.btn,.rep{transition:none}}
+#save{grid-column:1/-1}
+.dock{margin-top:14px}
+#status{font-size:.9375rem;line-height:1.45;font-weight:600;color:var(--mut)}
+#status[data-kind=bad]{color:var(--bad);background:var(--bad-soft);border-radius:8px;padding:10px 12px;max-height:38vh;overflow:auto}
+#status[data-kind=good]{color:var(--good)}
+.prog{height:8px;border-radius:4px;background:var(--rule);overflow:hidden;margin-top:10px;display:none}
+body[data-state=work] .prog{display:block}
+#bar{height:100%;width:0;border-radius:4px;background:var(--line);transition:width .2s linear}
+.acts{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;margin-top:10px}
+body:not([data-state=done]) #again,body[data-state=work] .acts{display:none}
+body[data-state=done] .acts{grid-template-columns:repeat(3,minmax(0,1fr))}body[data-state=done] .acts .btn{padding:0 6px;font-size:.9375rem}body[data-state=done] .acts svg{display:none}
+body[data-state=done] #cv{max-height:52vh;max-height:52svh}
+body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-template-columns:1fr}
+
+/* 결과 */
+#results>*+*{margin-top:18px}
+#results h3{font-size:1.25rem;margin-top:36px}
+#results h3 small{display:block;font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--mut);margin-top:2px}
+#results h3+*{margin-top:12px}
+#headline{font-size:1.625rem;line-height:1.32;letter-spacing:-.03em}
+.kpis{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 12px;border-block:1.5px solid var(--ink);padding:10px 0}
+.kpis dt{font-size:.8125rem;color:var(--mut);font-weight:600}
+.kpis dd{font-size:1.125rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#warn:empty,#fatigue:empty,#cmp:empty,#snaps:empty{display:none}
+#warn{display:grid;gap:8px}
+#warn p,#fatigue{padding:11px 14px;border-radius:8px;font-size:.9375rem;line-height:1.5}
+#warn p{background:var(--soft)}
+#fatigue{background:var(--warn-soft);color:var(--warn-ink);font-weight:600}
+#hw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 24px;background:var(--tint);border-radius:var(--r);padding:16px}
+.hwc h4{font-size:1.0625rem;font-weight:800;color:var(--deep);letter-spacing:-.02em}
+.hwc small{font-size:.875rem;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:4px}
+.hwc ul{margin-top:6px;display:grid;gap:4px}
+.rep{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;width:100%;padding:0 0 22px;-webkit-tap-highlight-color:transparent}
+.rep:before{content:"";position:absolute;left:18px;top:0;bottom:0;width:8px;background:var(--line)}
+.rep:first-child:before{top:20px;border-radius:4px 4px 0 0}.rep:last-child:before{bottom:auto;height:24px}.rep:only-child:before{display:none}
+.rep .dot{position:relative;width:44px;height:44px;margin:0;font-size:1.0625rem}.rep .dot.hold{font-size:.8125rem}
+.rep:hover .dot{transform:scale(1.08)}
+.rep:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.rep .rc{display:grid;gap:7px;padding-top:8px}
+.rh{display:flex;align-items:center;gap:12px;font-size:1.0625rem;line-height:1.6}
+.rh b{font-weight:800;flex:none}
+.vb{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.vb i{width:56px;height:6px;border-radius:3px;background:var(--rule);overflow:hidden;flex:none}.vb i:before{content:"";display:block;height:100%;width:var(--v);background:var(--line)}
+.rep .bad,.rep .ok{line-height:1.45}
+.rep .bad b{color:var(--bad);font-weight:800}
+.rep .bad small{font-size:.875rem;font-weight:800;color:var(--bad);white-space:nowrap}
+.rep .rc .ok{color:var(--good);font-weight:700}
+.mt,.nt{font-size:.875rem;line-height:1.5;color:var(--mut)}
+.rep .rc>span{display:block}.rep .rc>.rh{display:flex}
+.snaps{display:grid;grid-auto-flow:column;grid-auto-columns:148px;align-items:start;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:-16px;padding:3px 16px 8px}
+.snap{all:unset;box-sizing:border-box;cursor:pointer;scroll-snap-align:center;font-size:.875rem;line-height:1.4}
+.snap img{width:100%;display:block;border-radius:8px;background:#101316}
+.snap span{display:block;margin-top:6px}.snap b{font-weight:800}
+.snap:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
+.more{border-top:1.5px solid var(--rule)}.more+.more{margin-top:0!important}
+:is(.more,.more>details)>summary{min-height:54px;font-size:1.0625rem;font-weight:800}.more small{font-size:.875rem;font-weight:500;color:var(--mut)}
+.more:last-of-type{border-bottom:1.5px solid var(--rule)}
+.more>div,.more>ul{padding-bottom:18px}
+.tblw{overflow-x:auto}
+.cmpt{width:100%;border-collapse:collapse;font-size:.875rem;font-variant-numeric:tabular-nums}
+.cmpt th,.cmpt td{padding:9px 10px 9px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+.cmpt th{color:var(--mut);font-weight:600}.cmpt td:nth-child(2){font-weight:800}.cmpt td.bk{color:var(--bad);font-weight:800}.cmpt td:nth-child(-n+2){white-space:nowrap}
+#tips{display:grid;gap:12px}
+#tips li{font-size:.9375rem;line-height:1.5}
+#tips li span{display:block;font-size:.8125rem;font-weight:700;color:var(--mut)}#tips .tm span{color:var(--line)}
+textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875rem;line-height:1.6;border-radius:var(--r);border:1.5px solid #8b949d;background:#fff;color:var(--ink);padding:12px 14px}
+#copy{margin-top:10px;width:100%}
+.foot{font-size:.875rem;line-height:1.6;color:var(--mut);max-width:68ch}
+
+@media(max-width:899px){
+  body[data-state=idle] .screen{display:none}
+  body[data-state=idle] .dock{position:fixed;z-index:5;inset:auto 0 0;margin:0;background:#fff;border-top:1.5px solid var(--rule);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+}
+@media(min-width:600px){
+  .band{padding-top:calc(26px + env(safe-area-inset-top));padding-bottom:26px}
+  h1{font-size:2rem}
+  .exs span{font-size:1rem}
+  .parts{grid-template-columns:repeat(6,72px)}.parts span{width:60px;height:60px;font-size:1.0625rem}
+  .gtop{grid-template-columns:150px minmax(0,1fr);gap:22px}
+  #headline{font-size:1.875rem}
+  .kpis{justify-content:start;gap:4px 44px}
+  .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #copy{width:auto}
+  .snaps{margin-inline:0;padding-inline:3px}
+}
+@media(min-width:900px){
+  .wrap{padding:0 32px}
+  body[data-state=idle] .band .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-items:center}
+  body[data-state=idle] .sample{grid-column:2;grid-row:1/4;margin:0}
+  main.wrap,body:not([data-state=idle]) main.wrap{column-gap:56px;padding-top:36px;align-items:start}
+  main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  body[data-state=idle] main.wrap{padding-bottom:64px}
+  body[data-state=idle] #stagewrap{position:sticky;top:24px}
+  body[data-state=work] main{grid-template-columns:minmax(0,640px);justify-content:center}
+  body[data-state=done] main{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto 1fr}
+  body[data-state=live] main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+  body:is([data-state=done],[data-state=live]) #stagewrap{grid-row:1/3;position:sticky;top:20px}
+  body:is([data-state=done],[data-state=live]) :is(#setup,#results){grid-column:2}
+  #cv{max-height:60vh}
+}
+@media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -102,96 +252,93 @@ textarea{width:100%;min-height:150px;font:15px/1.6 G,"Noto Sans KR",sans-serif;b
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AI 자세코치">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#FFF6EC">
+<meta name="theme-color" content="#00793b">
 </head>
-<body>
-<header><div class="wrap">
-  <div class="top"><svg class="mascot" viewBox="0 0 200 210" aria-hidden="true">
-  <line x1="150" y1="0" x2="150" y2="40" stroke="#6b5b53" stroke-width="5"/><rect x="132" y="38" width="36" height="14" rx="7" fill="#6b5b53"/>
-  <path d="M138 52 Q125 90 118 112" stroke="#ffb98f" stroke-width="20" stroke-linecap="round" fill="none"/>
-  <ellipse cx="95" cy="140" rx="72" ry="64" fill="#ffb98f"/><ellipse cx="95" cy="150" rx="52" ry="40" fill="#ffd2b5"/>
-  <circle cx="72" cy="128" r="8" fill="#4a3b35"/><circle cx="118" cy="128" r="8" fill="#4a3b35"/><circle cx="75" cy="125" r="2.5" fill="#fff"/><circle cx="121" cy="125" r="2.5" fill="#fff"/>
-  <ellipse cx="58" cy="148" rx="11" ry="7" fill="#ff8f8f" opacity=".6"/><ellipse cx="132" cy="148" rx="11" ry="7" fill="#ff8f8f" opacity=".6"/>
-  <path d="M84 150 Q95 162 106 150" stroke="#4a3b35" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <path d="M30 70 l6 14 14 2 -11 9 3 14 -12 -7 -12 7 3 -14 -11 -9 14 -2z" fill="#ffcf5c"/></svg>
-  <div><h1>AI <span>운동 자세</span> 코치</h1>
-  <p>운동 영상을 올리면 AI가 관절을 찾아 반복마다 점수, 각도, 속도를 채점하고 고칠 점과 숙제를 알려 줘요.</p></div></div>
-  <div class="controls">
-    <label>종목<select id="exercise">
+<body data-state="idle">
+<header class="band" id="band" data-part="하체"><div class="wrap">
+  <h1>AI 운동 자세 코치</h1>
+  <p class="claim">운동 영상을 올리면 AI가 관절을 찾아 반복마다 점수, 각도, 속도를 채점하고 고칠 점과 숙제를 알려 줘요.</p>
+  <p class="priv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V7a3 3 0 0 1 6 0v4"/></svg>영상은 기기 안에서만 분석되고 어디에도 올라가지 않아요.</p>
+  <p id="nowex"></p>
+  <figure class="sample"><div class="rail" aria-hidden="true"><span class="stn"><span class="dot ok">96</span>1회</span><span class="stn"><span class="dot ok">93</span>2회</span><span class="stn"><span class="dot ok">90</span>3회</span><span class="stn"><span class="dot warn">74</span>4회</span><span class="stn"><span class="dot ok">91</span>5회</span><span class="stn"><span class="dot bad">62</span>6회</span></div>
+    <figcaption>예시: 스쿼트 6회. 4회와 6회에서 자세가 무너졌어요.</figcaption></figure>
+</div></header>
+
+<main class="wrap">
+<section id="setup" data-part="하체" aria-label="종목과 촬영 준비">
+  <h2 id="exh">어떤 운동을 찍었나요?</h2>
+  <div class="parts" id="parts" role="radiogroup" aria-label="운동 부위"></div>
+  <div class="exs" id="exs" role="radiogroup" aria-labelledby="exh"></div>
+  <select id="exercise" hidden>
       <optgroup label="하체"><option value="squat">스쿼트</option><option value="vsquat">V스쿼트 / 핵스쿼트 머신</option><option value="lunge">런지 / 스플릿 스쿼트</option><option value="legpress">레그프레스</option><option value="legext">레그 익스텐션</option><option value="legcurl">레그 컬</option><option value="deadlift">데드리프트 (바닥에서)</option><option value="rdl">루마니안 데드리프트</option></optgroup>
       <optgroup label="등"><option value="pulldown">랫풀다운</option><option value="pullup">턱걸이 / 어시스트 턱걸이 머신</option><option value="seatedrow">시티드 로우 (케이블·머신)</option><option value="row">바벨 / 덤벨 로우</option><option value="armpull">암풀다운 (스트레이트 암)</option></optgroup>
       <optgroup label="가슴"><option value="bench">벤치프레스</option><option value="chestpress">체스트프레스 머신</option><option value="fly">플라이 머신 (펙덱) / 케이블 플라이</option><option value="dipschest">딥스 (가슴, 상체 숙여서)</option></optgroup>
       <optgroup label="어깨"><option value="ohp">오버헤드 프레스</option><option value="shoulderpress">숄더프레스 머신</option><option value="dbpress">덤벨 숄더프레스</option><option value="raise">사이드 레터럴 레이즈</option><option value="frontraise">프론트 레이즈</option></optgroup>
       <optgroup label="삼두"><option value="pushdown">케이블 푸쉬다운</option><option value="ohext">오버헤드 트라이셉스 익스텐션</option><option value="dipstri">딥스 (삼두, 상체 세워서)</option></optgroup>
-      <optgroup label="이두"><option value="curl">덤벨 / 바벨 컬</option><option value="hammer">해머 컬</option><option value="cablecurl">케이블 컬</option><option value="preacher">프리처 컬 (머신·벤치)</option></optgroup></select></label>
-    <label>키(cm)<input id="height" type="number" min="120" max="220" value="170"></label>
-    <label>촬영 방향<select id="view"><option value="auto">자동 인식</option><option value="side">옆(측면)</option><option value="front">앞(정면)</option></select></label>
-    <label id="goalwrap">목표 깊이<select id="goal"><option value="parallel">허벅지 평행</option><option value="half">하프(무릎 120°) · 재활·초보</option></select></label>
-    <label class="btn main" for="file" tabindex="0" style="color:#fff;font-size:18px">영상 올리기<input id="file" type="file" accept="video/*" hidden></label>
-    <button id="cam" class="btn alt" type="button">● 실시간 카메라</button>
-    <label>카메라<select id="facing"><option value="environment">후면</option><option value="user">전면</option></select></label>
-    <label style="flex-direction:row;display:flex;align-items:center;gap:6px;height:44px"><input id="voice" type="checkbox" checked style="width:20px;height:20px"> 음성 안내</label>
-  </div>
-</div></header>
-
-<section id="stagewrap">
-  <div class="stage" id="stage">
-    <div>
-      <div class="screen">
-        <canvas id="cv" width="720" height="1280"></canvas>
-        <div class="empty">
-          <svg viewBox="0 0 200 220" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M98 52 L86 112" stroke="#3ce6ff"/><path d="M86 112 L132 132" stroke="#3ce6ff"/><path d="M132 132 L112 190" stroke="#ff5a4a"/><path d="M98 64 L140 84" stroke="#3ce6ff"/><path d="M112 190 L150 192" stroke="#3ce6ff"/></g><circle cx="102" cy="34" r="15" fill="#f1f1ee"/><g fill="#fff"><circle cx="86" cy="112" r="6"/><circle cx="132" cy="132" r="6"/><circle cx="112" cy="190" r="6"/><circle cx="98" cy="52" r="6"/></g><text x="140" y="128" fill="#fff" font-size="15" font-weight="700">78°</text></svg>
-          <b>운동 영상을 여기에 끌어 놓거나 "영상 올리기"</b>
-          10~30초, 한 세트, 몸 전체가 보이게
-        </div>
-        <div id="bar"></div>
-      </div>
-      <p id="status" role="status"></p>
-      <div id="player" hidden>
-        <button id="play" class="btn alt" type="button">▶ 재생</button>
-        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
-        <select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value="0.5">0.5배속</option><option value="0.25">0.25배속</option></select>
-        <button id="save" class="btn ghost" type="button">분석 영상 저장</button>
-      </div>
-      <video id="vid" playsinline muted hidden></video>
+      <optgroup label="이두"><option value="curl">덤벨 / 바벨 컬</option><option value="hammer">해머 컬</option><option value="cablecurl">케이블 컬</option><option value="preacher">프리처 컬 (머신·벤치)</option></optgroup></select>
+  <aside class="guide">
+    <div class="gtop">
+      <svg id="spot" viewBox="0 0 150 150" role="img"></svg>
+      <div><h2>찍는 법은 이것만</h2>
+        <p id="exguide" class="exg"></p>
+        <ol><li>폰을 세워 두고 <b>몸 전체가 나오게</b> 찍어요.</li><li>한 세트 찍어서 올리면 끝이에요.</li></ol></div>
     </div>
-    <aside class="guide">
-      <h2>찍는 법은 이것만</h2>
-      <p id="exguide" class="exg"></p>
-      <ol>
-        <li>폰을 세워 두고 <b>몸 전체가 나오게</b> 찍어요.</li>
-        <li>한 세트 찍어서 올리면 끝이에요.</li>
-      </ol>
-      <details><summary>더 정확하게 하고 싶다면</summary>
-        <ul>
-          <li>폰은 허리 높이, 2~3m 거리</li>
-          <li>시작 자세에서 1~2초 멈췄다 시작</li>
-          <li>밝은 곳, 몸에 붙는 옷</li>
-          <li>옆·앞 두 번 찍으면 더 많이 잡아내요</li>
-        </ul>
-      </details>
-      <p class="lim"><b>알아 두세요.</b> 카메라 한 대로 보는 분석이라 각도에 몇 도 오차가 있을 수 있어요(옆모습은 카메라 쪽 팔·다리만 재고, 대각선·정면은 AI가 추정한 3D 각도로 재요). 또 몸이 잘 안 보인 반복은 점수를 매기지 않아요. 허리 말림은 옆 영상에서 몸 윤곽으로 추정해 "참고"로만 보여 줘요(노란 점선이 허리 라인, 빨간색이면 말림). 발 아치, 손목 각도, 호흡은 아직 측정하지 않아요. 바벨 자체가 아니라 손목 위치로 바 움직임을 추정해요. 통증이 있으면 운동을 멈추고 전문가와 상담하세요. 영상은 기기 안에서만 분석되고 어디에도 올라가지 않아요.</p>
-    </aside>
+    <details><summary>더 정확하게 하고 싶다면</summary>
+      <ul class="dash"><li>폰은 허리 높이, 2~3m 거리</li><li>시작 자세에서 1~2초 멈췄다 시작</li><li>밝은 곳, 몸에 붙는 옷</li><li>옆·앞 두 번 찍으면 더 많이 잡아내요</li></ul></details>
+    <details><summary>알아 두세요: 오차와 못 재는 것</summary><p class="lim">카메라 한 대로 보는 분석이라 각도에 몇 도 오차가 있을 수 있어요(옆모습은 카메라 쪽 팔·다리만 재고, 대각선·정면은 AI가 추정한 3D 각도로 재요). 또 몸이 잘 안 보인 반복은 점수를 매기지 않아요. 허리 말림은 옆 영상에서 몸 윤곽으로 추정해 "참고"로만 보여 줘요(노란 점선이 허리 라인, 빨간색이면 말림). 발 아치, 손목 각도, 호흡은 아직 측정하지 않아요. 바벨 자체가 아니라 손목 위치로 바 움직임을 추정해요. 통증이 있으면 운동을 멈추고 전문가와 상담하세요. 영상은 기기 안에서만 분석되고 어디에도 올라가지 않아요.</p></details>
+  </aside>
+  <details class="opts"><summary>설정 <span id="optsum"></span></summary>
+    <div class="fields">
+      <label>키(cm)<input id="height" type="number" inputmode="numeric" min="120" max="220" value="170"></label>
+      <label>촬영 방향<select id="view"><option value="auto">자동 인식</option><option value="side">옆(측면)</option><option value="front">앞(정면)</option></select></label>
+      <label id="goalwrap">목표 깊이<select id="goal"><option value="parallel">허벅지 평행</option><option value="half">하프(무릎 120°) · 재활·초보</option></select></label>
+      <label>카메라<select id="facing"><option value="environment">후면</option><option value="user">전면</option></select></label>
+      <label class="chk"><input id="voice" type="checkbox" checked> 음성 안내</label>
+    </div></details>
+</section>
+
+<section id="stagewrap" data-part="하체" aria-label="영상">
+  <div class="stage" id="stage">
+    <div class="screen">
+      <canvas id="cv" width="720" height="1280"></canvas>
+      <div class="empty"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg><b>운동 영상을 여기에 끌어 놓으세요</b><span>10~30초, 한 세트, 몸 전체가 보이게</span></div>
+    </div>
+    <div id="line"></div>
+    <div id="player" hidden>
+      <button id="play" class="btn" type="button"></button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
+      <select id="rate" aria-label="재생 속도"><option value="1">1배속</option><option value="0.5">0.5배속</option><option value="0.25">0.25배속</option></select>
+      <button id="save" class="btn" type="button">분석 영상 저장</button>
+    </div>
+    <video id="vid" playsinline muted hidden></video>
+    <div class="dock">
+      <p id="status" role="status"></p>
+      <div class="prog"><div id="bar"></div></div>
+      <div class="acts">
+        <label class="btn main file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg><span>영상 올리기</span><input id="file" class="sr" type="file" accept="video/*"></label>
+        <button id="cam" class="btn" type="button"></button>
+        <button id="again" class="btn" type="button">종목 바꾸기</button>
+      </div>
+    </div>
   </div>
 </section>
 
-<main class="wrap" id="results" hidden>
+<section id="results" data-part="하체" aria-label="분석 결과" hidden>
   <h2 id="headline"></h2>
-  <div class="kpis" id="kpis"></div>
+  <dl class="kpis" id="kpis"></dl>
   <div id="warn"></div>
   <p id="fatigue"></p>
-  <h3>반복별 채점 <small style="font-weight:400;color:var(--mut);font-size:14px">카드를 누르면 그 장면부터 재생</small></h3>
-  <div id="reps"></div>
-  <div id="cmp"></div>
-  <div id="snaps"></div>
   <h3>추천 숙제</h3>
   <div id="hw"></div>
-  <h3>근거로 보는 체크 <small style="font-weight:400;color:var(--mut);font-size:14px">NSCA·논문 기준</small></h3>
-  <ul id="tips"></ul>
-  <h3>결과 텍스트</h3>
-  <textarea id="report" readonly aria-label="결과 텍스트"></textarea>
-  <div class="row"><button id="copy" class="btn main" type="button">결과 복사</button></div>
+  <h3>반복별 채점 <small>누르면 그 장면부터 재생</small></h3>
+  <div id="reps"></div>
+  <div id="snaps"></div>
+  <h3>더 보기</h3>
+  <div id="cmp" class="more"></div>
+  <details class="more"><summary><span>근거로 보는 체크 <small>NSCA·논문 기준</small></span></summary><ul id="tips"></ul></details>
+  <details class="more" open><summary>결과 텍스트</summary><div><textarea id="report" readonly aria-label="결과 텍스트"></textarea><button id="copy" class="btn" type="button">결과 복사</button></div></details>
   <p class="foot">점수 기준: 100점에서 종목별 문제(가동범위 부족, 끝까지 안 폄, 상체 각도, 반동, 무릎 모임, 좌우 차이, 너무 빠른 내리기 등)를 감점해요. 속도는 키와 몸 비율로 추정한 값이라 같은 사람의 반복끼리 비교하는 용도로 보세요.</p>
+</section>
 </main>
 <script type="module">
 {
@@ -1488,6 +1635,66 @@ const opts = () => ({ exercise: $('exercise').value, heightCm: +$('height').valu
 const EXN = () => EXERCISES[$('exercise').value] || EXERCISES.squat;
 const status = (t, kind = '') => { const s = $('status'); s.textContent = t; s.dataset.kind = kind; };
 
+// ---------- 화면 상태와 노선(한 세트 = 한 줄, 한 회 = 한 역) ----------
+const ICON = { play: '<path d="M7 5l12 7-12 7z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', cam: '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/>', stop: '<path d="M6 6h12v12H6z" fill="currentColor"/>' };
+const icon = (n, t) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg><span>${t}</span>`;
+const setPlayBtn = on => { $('play').innerHTML = on ? icon('pause', '멈춤') : icon('play', '재생'); };
+const setCamBtn = on => { $('cam').innerHTML = on ? icon('stop', '카메라 끄기') : icon('cam', '실시간 카메라'); };
+const PART = () => $('exercise').selectedOptions[0].parentElement.label;
+const LINE_COLOR = { 하체: '#00793b', 등: '#1f4fd8', 가슴: '#8436a5', 어깨: '#006c88', 삼두: '#7d5120', 이두: '#b81c6c' };
+function setState(s) { // idle 고르기 · work 분석 중 · done 결과 · live 카메라
+  document.body.dataset.state = s; delete document.body.dataset.setup;
+  if (s !== 'idle') { paintPart(['stagewrap', 'results']); $('nowex').textContent = EXN().name; }
+}
+function paintPart(ids) {
+  ids.forEach(id => { $(id).dataset.part = PART(); });
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', LINE_COLOR[$('band').dataset.part]);
+}
+const tone = s => s === null || s === undefined ? 'hold' : s >= 85 ? 'ok' : s >= 70 ? 'warn' : 'bad';
+let stops = [], trainEl = null, railW = 0;
+function renderLine() {
+  const el = $('line'), had = +el.dataset.n || 0;
+  el.dataset.n = reps.length;
+  el.innerHTML = `<div class="rail"><svg id="train" viewBox="0 0 18 20" aria-hidden="true"><path d="M3 0h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-2l-4 6-4-6H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/></svg>${reps.map((r, i) => `<button type="button" class="stn${i >= had && had < reps.length ? ' pop' : ''}" data-t="${r.tStart}" aria-label="${r.n}회 ${r.score === null ? '판정 보류' : r.score + '점'}, 이 장면부터 재생"><span class="dot ${tone(r.score)}${r.score === 100 ? ' c3' : ''}">${r.score ?? '보류'}</span>${r.n}회</button>`).join('')}</div>${reps.length ? '' : '<span class="none">첫 반복을 찾고 있어요</span>'}`;
+  trainEl = $('train'); railW = el.firstChild.offsetWidth;
+  stops = [...el.querySelectorAll('.stn')].map((b, i) => ({ t: reps[i].tPeak, x: b.offsetLeft + b.offsetWidth / 2 }));
+}
+function moveTrain(t) { // 역 사이는 시간에 맞춰 이동 (노선도처럼 간격은 똑같이)
+  if (!trainEl) return;
+  const end = mode === 'video' && video.duration ? video.duration : t + 3;
+  const pts = [{ t: 0, x: 10 }, ...stops, { t: Math.max(end, (stops.at(-1)?.t ?? 0) + 0.1), x: railW - 10 }];
+  let i = 1; while (i < pts.length - 1 && t > pts[i].t) i++;
+  const a = pts[i - 1], b = pts[i], k = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1, x = a.x + (b.x - a.x) * k;
+  trainEl.style.transform = `translateX(${x}px)`;
+  const el = $('line');
+  if (railW > el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
+}
+const toStage = () => $('stagewrap').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+// 위에서 본 그림: 폰을 어디에 두는지
+function drawSpot(views) {
+  const phone = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 8L-22 46H22Z" fill="var(--line)" opacity=".2"/><rect x="-13" y="-5" width="26" height="10" rx="3" fill="var(--line)"/></g>`;
+  const side = views.includes('side'), front = views.includes('front');
+  $('spot').setAttribute('aria-label', `위에서 본 그림. 폰은 몸의 ${[side && '옆', front && '앞'].filter(Boolean).join('이나 ')}에 둬요.`);
+  $('spot').innerHTML = `<circle cx="75" cy="78" r="56" fill="#fff"/>${front ? phone(75, 20, 0) + '<text x="98" y="17">앞</text>' : ''}${side ? phone(17, 78, -90) + phone(133, 78, 90) + '<text x="17" y="112">옆</text><text x="133" y="112">옆</text>' : ''}
+    <path d="M66 62l9-9 9 9" fill="none" stroke="#16191d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="50" y="70" width="50" height="19" rx="9.5" fill="#16191d"/><circle cx="75" cy="78" r="11.5" fill="#fff" stroke="#16191d" stroke-width="3"/>`;
+  $('spot').querySelectorAll('text').forEach(t => { t.setAttribute('text-anchor', 'middle'); t.setAttribute('style', 'font-size:14px;font-weight:800;fill:var(--deep)'); });
+}
+// 부위 → 종목 고르기 (값은 숨긴 #exercise 하나로 관리)
+function buildPicker() {
+  const sel = $('exercise'), groups = [...sel.querySelectorAll('optgroup')];
+  $('parts').innerHTML = groups.map(g => `<label data-part="${g.label}"><input class="sr" type="radio" name="part" value="${g.label}"${g.label === PART() ? ' checked' : ''}><span>${g.label}</span></label>`).join('');
+  const list = () => { $('exs').innerHTML = [...groups.find(g => g.label === PART()).children].map(o => `<label><input class="sr" type="radio" name="ex" value="${o.value}"${o.value === sel.value ? ' checked' : ''}><span>${esc(o.textContent)}</span></label>`).join(''); };
+  const pick = v => { sel.value = v; sel.dispatchEvent(new Event('change')); };
+  $('parts').addEventListener('change', e => { pick(groups.find(g => g.label === e.target.value).children[0].value); list(); });
+  $('exs').addEventListener('change', e => pick(e.target.value));
+  sel.addEventListener('change', () => { const p = $('parts').querySelector(`[value="${PART()}"]`), x = $('exs').querySelector(`[value="${sel.value}"]`); p.checked = true; if (x) x.checked = true; else list(); });
+  list();
+}
+function optSummary() {
+  const t = id => $(id).selectedOptions[0].textContent;
+  $('optsum').textContent = [`키 ${+$('height').value || 170}cm`, `촬영 방향 ${t('view')}`, !$('goalwrap').hidden && `목표 ${t('goal').split(' · ')[0]}`].filter(Boolean).join(' · ');
+}
+
 // ---------- 모델 불러오기 (폴더 안 파일 우선, 안 되면 인터넷 CDN) ----------
 let cpuOnly = false, safeMode = false, noBack = false; // safeMode: 메모리 아끼는 모드(CPU, 허리 윤곽 끔, 작은 화면)
 async function toCPU() {
@@ -1686,7 +1893,7 @@ function drawOverlay(t, lm, info, contour) {
       ctx.setLineDash([]);
       if (sus) {
         const pk = contour.reduce((a, p) => ((p[2] ?? 0) > (a[2] ?? 0) ? p : a), contour[0]);
-        ctx.font = `700 ${16 * u}px "Noto Sans KR",sans-serif`;
+        ctx.font = `700 ${16 * u}px CoachCore,Coach,sans-serif`;
         const txt = `허리 말림 의심 +${((info.back - ref) * 100).toFixed(1)}% (참고)`, tw = ctx.measureText(txt).width + 12 * u;
         const lx = Math.min(Math.max(pk[0] * W - tw / 2, 4), W - tw - 4), ly = Math.max(pk[1] * H - 26 * u, 22 * u);
         ctx.fillStyle = 'rgba(255,59,48,.92)'; ctx.fillRect(lx, ly - 18 * u, tw, 26 * u);
@@ -1699,12 +1906,12 @@ function drawOverlay(t, lm, info, contour) {
     }
     // 각도 표시
     if (info?.covered) { // 원판에 가린 순간: 틀린 선·각도 대신 못 잰다고 알림
-      ctx.font = `700 ${18 * u}px "Noto Sans KR",sans-serif`;
+      ctx.font = `700 ${18 * u}px CoachCore,Coach,sans-serif`;
       const txt = '팔이 가려져서 이 순간은 못 재요', w = ctx.measureText(txt).width + 20 * u;
       ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect((W - w) / 2, H * 0.8, w, 32 * u);
       ctx.fillStyle = '#ffd23c'; ctx.fillText(txt, (W - w) / 2 + 10 * u, H * 0.8 + 22 * u);
     } else if (info && info.knee && (far.size === 0 || info.side === seenSide)) {
-      ctx.font = `700 ${18 * u}px "Noto Sans KR",sans-serif`;
+      ctx.font = `700 ${18 * u}px CoachCore,Coach,sans-serif`;
       const label = (txt, x, y, c = '#fff') => {
         const w = ctx.measureText(txt).width + 12 * u;
         ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x, y - 18 * u, w, 26 * u);
@@ -1740,23 +1947,23 @@ function drawOverlay(t, lm, info, contour) {
   const done = reps.filter(r => r.tEnd <= t);
   const last = done[done.length - 1];
   const pad = 14 * u;
-  ctx.fillStyle = 'rgba(10,10,12,.72)';
-  ctx.fillRect(pad, pad, 210 * u, last ? 108 * u : 62 * u);
-  ctx.fillStyle = '#fff'; ctx.font = `900 ${36 * u}px "Noto Sans KR",sans-serif`;
-  ctx.fillText(`${done.length}회`, pad + 14 * u, pad + 44 * u);
+  const box = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); };
+  ctx.fillStyle = 'rgba(16,19,22,.82)';
+  box(pad, pad, (last ? 226 : 92) * u, (last ? 104 : 60) * u, 10 * u);
+  ctx.fillStyle = '#fff'; ctx.font = `800 ${34 * u}px CoachCore,Coach,sans-serif`;
+  ctx.fillText(`${done.length}회`, pad + 14 * u, pad + 42 * u);
   if (last) {
-    ctx.font = `700 ${17 * u}px "Noto Sans KR",sans-serif`;
-    ctx.fillStyle = '#ccc';
-    ctx.fillText(last.covered ? '속도 못 잼' : `속도 ${last.vel.toFixed(2)} m/s`, pad + 14 * u, pad + 72 * u);
-    ctx.fillText(last.score === null ? '판정 보류' : last.faults[0] ? last.faults[0].label : '좋은 반복', pad + 14 * u, pad + 96 * u);
-    ctx.font = `900 ${36 * u}px "Noto Sans KR",sans-serif`;
+    ctx.font = `600 ${16 * u}px CoachCore,Coach,sans-serif`;
+    ctx.fillText(last.covered ? '속도 못 잼' : `속도 ${last.vel.toFixed(2)} m/s`, pad + 14 * u, pad + 68 * u, 198 * u);
+    ctx.fillText(last.score === null ? '판정 보류' : last.faults[0] ? last.faults[0].label : '좋은 반복', pad + 14 * u, pad + 91 * u, 198 * u);
+    ctx.font = `800 ${34 * u}px CoachCore,Coach,sans-serif`;
     ctx.fillStyle = scoreColor(last.score);
-    ctx.textAlign = 'right'; ctx.fillText(last.score ?? '–', pad + 196 * u, pad + 44 * u); ctx.textAlign = 'left';
+    ctx.textAlign = 'right'; ctx.fillText(last.score ?? '–', pad + 212 * u, pad + 42 * u); ctx.textAlign = 'left';
     // 반복 끝난 직후 큰 점수
     const since = t - last.tEnd;
     if (since >= 0 && since < 1.2) {
       ctx.globalAlpha = 1 - since / 1.2;
-      ctx.font = `900 ${110 * u}px "Noto Sans KR",sans-serif`;
+      ctx.font = `800 ${110 * u}px CoachCore,Coach,sans-serif`;
       ctx.textAlign = 'center'; ctx.lineWidth = 8 * u; ctx.strokeStyle = 'rgba(0,0,0,.7)';
       const txt = last.score === null ? '보류' : `${last.score}점`;
       ctx.strokeText(txt, W / 2, H * 0.2); ctx.fillStyle = scoreColor(last.score); ctx.fillText(txt, W / 2, H * 0.2);
@@ -1765,7 +1972,7 @@ function drawOverlay(t, lm, info, contour) {
   }
 }
 const scoreColor = s => s === null || s === undefined ? '#bbb' : s >= 85 ? '#3ce6ff' : s >= 70 ? '#ffd23c' : '#ff5a4a';
-const scoreInk = s => s === null || s === undefined ? '#8a776d' : s >= 85 ? '#2f9a6c' : s >= 70 ? '#d18a00' : '#e2575b';
+const scoreInk = s => s === null || s === undefined ? '#535b64' : s >= 85 ? '#0a6b3d' : s >= 70 ? '#8a5a00' : '#cf2417';
 
 function fitCanvas(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 function frameAt(t) {
@@ -1778,6 +1985,7 @@ function render(t) {
   ctx.drawImage(video, 0, 0, cv.width, cv.height);
   const fr = frameAt(t);
   drawOverlay(t, fr?.lm, fr?.f, fr?.contour);
+  moveTrain(t);
 }
 
 
@@ -1859,6 +2067,7 @@ async function analyzeFile(file, retry = false) {
   stopCam();
   busy = true; mode = 'video';
   $('stage').classList.add('on'); $('results').hidden = true; $('player').hidden = true;
+  reps = []; setState('work'); renderLine(); toStage();
   try {
     status('영상 여는 중…');
     if (!(await loadVideo(file))) {
@@ -1884,7 +2093,7 @@ async function analyzeFile(file, retry = false) {
       }
       const rep = analyzer.push({ t, lm, W: cv.width, H: cv.height, back, wl });
       frames.push({ t, lm, contour, f: analyzer.lastFrame && { ...analyzer.lastFrame } });
-      if (rep) reps.push(rep);
+      if (rep) { reps.push(rep); renderLine(); }
       render(t);
       if (t >= 4 && !frames.some(f => f.lm)) throw new Error('nobody');
       if (i++ % 3 === 0) {
@@ -1896,7 +2105,7 @@ async function analyzeFile(file, retry = false) {
     const res = 'requestVideoFrameCallback' in video ? await sequential(onFrame, fps, dur) : 'noseq';
     if (res === 'nobody') throw new Error('nobody');
     if (res !== 'ok' && res !== 'stall' || frames.length < n * 0.5) { // 안 되는 브라우저면 예전 방식(건너뛰기)
-      analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000; i = 0;
+      analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000; i = 0; renderLine();
       for (let k = 0; k <= n; k++) {
         const t = Math.min(k / fps, dur - 0.01);
         video.currentTime = t; await once(video, 'seeked');
@@ -1908,8 +2117,8 @@ async function analyzeFile(file, retry = false) {
     $('bar').style.width = '0';
     try { analyzer.offline(); reps = analyzer.reps.slice(); const byT = new Map(analyzer.all.map(f => [f.t, f])); frames.forEach(x => { x.f = byT.get(x.t) || x.f; }); } catch (e) { console.warn('재분석 실패', e); }
     try { status('자세가 무너진 순간 캡처하는 중…'); await captureMoments(); } catch (e) { console.warn('캡처 실패', e); }
-    showResults();
-    status(reps.length ? `분석 완료 · ${reps.length}회. 재생하거나 아래 반복 카드를 눌러 보세요.` : '분석은 끝났지만 반복 동작을 찾지 못했어요. 종목 선택과 시작 자세(2초 멈춤)를 확인해 주세요.', reps.length ? 'good' : 'bad');
+    setState('done'); showResults();
+    status(reps.length ? `분석 완료 · ${reps.length}회. 재생하거나 아래 반복을 눌러 보세요.` : '분석은 끝났지만 반복 동작을 찾지 못했어요. 종목 선택과 시작 자세(2초 멈춤)를 확인해 주세요.', reps.length ? 'good' : 'bad');
     $('player').hidden = false;
     video.currentTime = 0; await once(video, 'seeked'); render(0);
   } catch (e) {
@@ -1927,7 +2136,7 @@ async function analyzeFile(file, retry = false) {
       status('컴퓨터 메모리가 부족해서 가벼운 모드로 다시 분석할게요…');
       return;
     }
-    $('stage').classList.remove('on');
+    $('stage').classList.remove('on'); setState('idle'); $('bar').style.width = '0';
     status(e.message === 'nobody' ? `처음 4초 동안 사람 몸이 안 보여서 분석을 멈췄어요. ${EXN().feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 화면에 다 나오게, 2~3걸음 떨어져서 찍어 주세요.` : e.message === 'decode' ? '이 영상은 열 수 없었어요. 해결: ① 영상을 카톡 "나와의 채팅"으로 보낸 뒤 받아서 올리기(호환 형식으로 바뀌어요) ② 갤럭시 카메라 설정 > 고급 동영상 옵션 > "고효율 동영상" 끄고 다시 찍기 ③ 폰 브라우저에서 이 화면을 열어 바로 올리기' : `분석 중 오류: ${e.message || e}`, 'bad');
   } finally { busy = false; if (again) setTimeout(() => analyzeFile(file, true), 50); }
 }
@@ -1937,16 +2146,16 @@ function loop() {
   if (!playing) return;
   render(video.currentTime);
   $('seek').value = video.currentTime / (video.duration || 1) * 1000;
-  if (video.ended) { playing = false; $('play').textContent = '▶ 재생'; return; }
+  if (video.ended) { playing = false; setPlayBtn(false); return; }
   requestAnimationFrame(loop);
 }
 async function play(from) {
   if (mode !== 'video' || busy) return;
   if (from !== undefined) { video.currentTime = from; await once(video, 'seeked'); }
   video.playbackRate = +$('rate').value;
-  await video.play(); playing = true; $('play').textContent = '❚❚ 멈춤'; loop();
+  await video.play(); playing = true; setPlayBtn(true); loop();
 }
-function pause() { video.pause(); playing = false; $('play').textContent = '▶ 재생'; render(video.currentTime); }
+function pause() { video.pause(); playing = false; setPlayBtn(false); render(video.currentTime); }
 
 // ---------- 분석 영상 저장 ----------
 async function exportVideo() {
@@ -1986,20 +2195,20 @@ async function startCam() {
   if (busy) return;
   pause(); mode = 'live';
   $('stage').classList.add('on'); $('player').hidden = true; $('results').hidden = true;
-  $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); // 누르자마자 카메라 화면으로
+  reps = []; setState('live'); renderLine(); toStage(); // 누르자마자 카메라 화면으로
   status('카메라를 켜는 중이에요...');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $('facing').value, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   } catch (e) {
     status(e && e.name === 'NotAllowedError' ? '카메라 사용이 막혀 있어요. 아이패드 설정 > 앱 > Safari > 카메라를 "허용"으로 바꾸고 다시 눌러 주세요. (이 미리보기 화면에서는 카메라가 원래 막혀 있어요)' : '카메라를 켤 수 없어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인해 주세요.', 'bad');
-    mode = 'idle'; return;
+    mode = 'idle'; $('stage').classList.remove('on'); setState('idle'); return;
   }
   video.src = ''; video.srcObject = stream; video.muted = true; video.playsInline = true;
   await video.play();
   fitCanvas(video.videoWidth, video.videoHeight);
   await getLandmarker();
   analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000;
-  live = true; $('cam').textContent = '■ 카메라 끄기';
+  live = true; setCamBtn(true);
   say('몸이 다 보이게 시작 자세로 2초간 멈춰 주세요');
   const t0 = performance.now();
   let lastState = '';
@@ -2030,8 +2239,8 @@ async function startCam() {
 function stopCam() {
   live = false;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  $('cam').textContent = '● 실시간 카메라';
-  if (mode === 'live') { mode = 'idle'; if (reps.length) showResults(); }
+  setCamBtn(false);
+  if (mode === 'live') { mode = 'idle'; if (reps.length) { setState('done'); showResults(); } else { $('stage').classList.remove('on'); setState('idle'); } }
 }
 
 // ---------- 결과 ----------
@@ -2054,14 +2263,14 @@ async function captureMoments() {
 // 반복별 자세 변화 비교 + 캡처 모음
 function renderCompare(ex) {
   const hasBack = reps.some(r => Number.isFinite(r.backRound) || r.backNA);
-  $('cmp').innerHTML = reps.length > 1 ? `<h3>반복별 자세 비교</h3><table class="cmpt"><tr><th>회</th><th>점수</th><th>주요 각도</th>${hasBack ? '<th>허리 곡선 (시작 대비, 참고)</th>' : ''}<th>문제</th></tr>${reps.map(r => `<tr><td>${r.n}</td><td style="color:${scoreInk(r.score)};font-weight:700">${r.score ?? '보류'}</td><td>${esc(r.stats[0] || '')}</td>${hasBack ? `<td class="${r.backRound > 0.06 ? 'bk' : ''}">${Number.isFinite(r.backRound) ? (r.backRound > 0 ? '+' : '') + (r.backRound * 100).toFixed(1) + '%' + (r.faults.some(f => f.key === 'backround') ? ' 감점' : r.backRound > 0.06 ? ' 의심' : '') : '측정 안 됨'}</td>` : ''}<td>${esc(r.faults.map(f => f.label).join(', ') || '좋음')}</td></tr>`).join('')}</table>` : '';
+  $('cmp').innerHTML = reps.length > 1 ? `<details><summary>반복별 자세 비교</summary><div class="tblw"><table class="cmpt"><tr><th>회</th><th>점수</th><th>주요 각도</th>${hasBack ? '<th>허리 곡선 (시작 대비, 참고)</th>' : ''}<th>문제</th></tr>${reps.map(r => `<tr><td>${r.n}</td><td style="color:${scoreInk(r.score)};font-weight:700">${r.score ?? '보류'}</td><td>${esc(r.stats[0] || '')}</td>${hasBack ? `<td class="${r.backRound > 0.06 ? 'bk' : ''}">${Number.isFinite(r.backRound) ? (r.backRound > 0 ? '+' : '') + (r.backRound * 100).toFixed(1) + '%' + (r.faults.some(f => f.key === 'backround') ? ' 감점' : r.backRound > 0.06 ? ' 의심' : '') : '측정 안 됨'}</td>` : ''}<td>${esc(r.faults.map(f => f.label).join(', ') || '좋음')}</td></tr>`).join('')}</table></div></details>` : '';
   const sn = reps.filter(r => r.snap);
-  $('snaps').innerHTML = sn.length ? `<h3>자세가 무너진 순간 <small style="font-weight:400;color:var(--mut);font-size:14px">누르면 그 장면부터 재생</small></h3><div class="snaps">${sn.map(r => `<button class="snap" data-t="${Math.max(0, r.snap.t - 0.5)}"><img src="${r.snap.src}" alt="${r.n}회 캡처"><p><b>${r.n}회</b> · ${esc(r.snap.why)}</p></button>`).join('')}</div>` : '';
-  $('snaps').querySelectorAll('.snap').forEach(b => b.addEventListener('click', () => { if (mode !== 'video') return; $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(+b.dataset.t); }));
+  $('snaps').innerHTML = sn.length ? `<h3>자세가 무너진 순간 <small>누르면 그 장면부터 재생</small></h3><div class="snaps">${sn.map(r => `<button type="button" class="snap" data-t="${Math.max(0, r.snap.t - 0.5)}"><img src="${r.snap.src}" alt="${r.n}회 캡처"><span><b>${r.n}회</b> · ${esc(r.snap.why)}</span></button>`).join('')}</div>` : '';
+  $('snaps').querySelectorAll('.snap').forEach(b => b.addEventListener('click', () => { if (mode !== 'video') return; toStage(); play(+b.dataset.t); }));
 }
 function showResults(isLive = false) {
   const s = analyzer.summary();
-  $('results').hidden = false;
+  $('results').hidden = false; renderLine();
   const viewTxt = VIEW_NAME[s.view] || '-';
   const warn = [];
   const ex = EXN();
@@ -2085,18 +2294,17 @@ function showResults(isLive = false) {
   $('kpis').innerHTML = [
     ['반복', `${s.count}회`], ['평균 점수', s.avg ?? '–'],
     ['속도 감소', s.count > 1 ? `${Math.round(s.maxLoss * 100)}%` : '–'], ['촬영 방향', viewTxt],
-  ].map(([k, v]) => `<div class="kpi"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
   $('warn').innerHTML = warn.map(w => `<p>${esc(w)}</p>`).join('');
   $('fatigue').textContent = s.stopAt ? `${s.stopAt}회차부터 올라오는 속도가 첫 반복보다 20% 넘게 느려졌어요. 근력 운동이라면 이쯤에서 세트를 끝내는 게 좋아요.` : '';
   const vmax = Math.max(...reps.map(r => r.vel), 0.01);
   $('reps').innerHTML = reps.map(r => `
-    <button class="rep" data-t="${r.tStart}">
-      <div class="rh"><span class="no">${r.n}회</span><span class="sc" style="color:${scoreInk(r.score)}">${r.score ?? '보류'}</span></div>
-      <div class="vb"><i style="width:${r.vel / vmax * 100}%"></i><em>${r.partial || r.covered ? '속도 측정 안 함' : r.vel.toFixed(2) + ' m/s'}${r.velLoss > 0.2 ? ` · ${Math.round(r.velLoss * 100)}% 느려짐` : ''}</em></div>
-      <div class="mt">${esc(r.stats.join(' · '))}${r.covered ? '' : `${r.stats.length ? ' · ' : ''}${esc(ex.phases[0])} ${r.t1.toFixed(1)}초 · ${esc(ex.phases[1])} ${r.t2.toFixed(1)}초`}</div>
-      ${r.note ? `<p class="nt">${esc(r.note)}</p>` : ''}
-      ${r.faults.map(f => `<p class="bad"><b>${esc(f.label)}</b> ${esc(f.detail)} <small>−${f.pen}</small></p>`).join('')}
-      ${r.faults.length ? '' : `<p class="ok">${esc(r.good.join(' · '))}</p>`}
+    <button type="button" class="rep" data-t="${r.tStart}"><span class="dot ${tone(r.score)}">${r.score ?? '보류'}</span><span class="rc">
+      <span class="rh"><b>${r.n}회</b><span class="vb">${r.partial || r.covered ? '속도 측정 안 함' : `<i style="--v:${r.vel / vmax * 100}%"></i>${r.vel.toFixed(2)} m/s`}${r.velLoss > 0.2 ? ` · ${Math.round(r.velLoss * 100)}% 느려짐` : ''}</span></span>
+      ${r.faults.map(f => `<span class="bad"><b>${esc(f.label)}</b> ${esc(f.detail)} <small>−${f.pen}</small></span>`).join('')}
+      ${r.faults.length ? '' : `<span class="ok">${esc(r.good.join(' · '))}</span>`}
+      <span class="mt">${esc(r.stats.join(' · '))}${r.covered ? '' : `${r.stats.length ? ' · ' : ''}${esc(ex.phases[0])} ${r.t1.toFixed(1)}초 · ${esc(ex.phases[1])} ${r.t2.toFixed(1)}초`}</span>
+      ${r.note ? `<span class="nt">${esc(r.note)}</span>` : ''}</span>
     </button>`).join('');
   renderCompare(ex);
   $('hw').innerHTML = s.issues.length ? s.issues.map(i => HOMEWORK[i.key] ? `<div class="hwc"><h4>${esc(HOMEWORK[i.key].title)} <small>${i.n}회</small></h4><ul>${HOMEWORK[i.key].items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '').join('')
@@ -2131,12 +2339,16 @@ $('seek').addEventListener('input', async e => { if (mode !== 'video' || busy) r
 $('rate').addEventListener('change', () => { video.playbackRate = +$('rate').value; });
 $('save').addEventListener('click', exportVideo);
 $('voice').addEventListener('change', e => { speakOn = e.target.checked; });
-$('reps').addEventListener('click', e => { const b = e.target.closest('.rep'); if (b && mode === 'video') { $('stagewrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(Math.max(0, +b.dataset.t - 0.3)); } });
+$('reps').addEventListener('click', e => { const b = e.target.closest('.rep'); if (b && mode === 'video') { toStage(); play(Math.max(0, +b.dataset.t - 0.3)); } });
+$('line').addEventListener('click', e => { const b = e.target.closest('.stn'); if (b && mode === 'video') play(Math.max(0, +b.dataset.t - 0.3)); });
+$('again').addEventListener('click', () => { document.body.dataset.setup = 'open'; $('setup').scrollIntoView({ block: 'start' }); });
+['height', 'view', 'goal'].forEach(id => $(id).addEventListener('change', optSummary));
+addEventListener('resize', () => { if ($('stage').classList.contains('on')) { renderLine(); if (mode === 'video') moveTrain(video.currentTime); } });
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent = '복사됨'; } catch { $('report').select(); $('copy').textContent = 'Ctrl+C로 복사'; } setTimeout(() => $('copy').textContent = '결과 복사', 1800); });
 status('종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.');
-function showGuide() { const ex = EXN(); $('exguide').textContent = ex.guide; $('goalwrap').hidden = !['squat', 'vsquat'].includes($('exercise').value); document.title = 'AI 운동 자세 코치'; }
-showGuide();
-$('exercise').addEventListener('change', () => { showGuide(); if (live) { analyzer = new MoveAnalyzer(opts()); reps = []; } });
+function showGuide() { const ex = EXN(); $('exguide').textContent = ex.guide; $('goalwrap').hidden = !['squat', 'vsquat'].includes($('exercise').value); document.title = 'AI 운동 자세 코치'; drawSpot(ex.views); optSummary(); $('band').dataset.part = PART(); paintPart(['setup']); if (document.body.dataset.state === 'idle') paintPart(['stagewrap']); }
+setPlayBtn(false); setCamBtn(false); buildPicker(); showGuide();
+$('exercise').addEventListener('change', () => { showGuide(); if (live) { analyzer = new MoveAnalyzer(opts()); reps = []; setState('live'); renderLine(); } });
 // 미리 모델을 받아 두면 첫 분석이 빨라짐
 setTimeout(() => warmUp().then(() => { if (mode === 'idle') status('준비 완료. 종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.', 'good'); }).catch(() => { }), 300);
 
