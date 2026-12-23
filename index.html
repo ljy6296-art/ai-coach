@@ -992,7 +992,7 @@ class MoveAnalyzer {
         break;
       }
       case 'pullup': {
-        const eMin = pct(near.map(x => x.elbowTop), 0.1), top = pct(restish.map(x => x.elbowTop), 0.9);
+        const eMin = pct(near.map(x => x.elbowTop), 0.1), top = pct(restish.map(x => x.elbowTop), 0.95);
         stat(`당긴 팔꿈치 ${r0(eMin)}° · 내려온 팔꿈치 ${r0(top)}°`);
         if (eMin > 90) add('pull_rom', '덜 올라가요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (턱이 손잡이 높이까지)`, clamp01((eMin - 90) / 40) * 20 + 5, 'arm');
         else {
@@ -1000,7 +1000,7 @@ class MoveAnalyzer {
           if (Number.isFinite(chin) && chin > 0.15) add('pull_rom', '턱이 손잡이까지 안 올라가요', `가장 높이 올라갔을 때 얼굴이 손보다 팔 길이의 ${r0(chin * 100)}%만큼 아래예요 (턱이 손잡이 높이까지)`, clamp01((chin - 0.15) / 0.3) * 10 + 5, 'arm');
           else good('끝까지 당김');
         }
-        if (Number.isFinite(top) && top < 150) add('rom_top', '아래에서 팔을 다 안 펴요', `내려올 때 팔꿈치가 ${r0(top)}°에서 멈췄어요`, 10, 'arm');
+        if (Number.isFinite(top) && top < 140) add('rom_top', '아래에서 팔을 다 안 펴요', `내려올 때 팔꿈치가 ${r0(top)}°에서 멈췄어요 (140° 이상까지 펴기)`, 10, 'arm');
         if (side) swingCheck(15);
         tempoCheck(1.0);
         break;
