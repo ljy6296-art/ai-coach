@@ -224,13 +224,20 @@ function ang3d(a, b, c) {
 }
 // 대각선·정면 채점에는 3D 각도를 씀 (횟수 세기는 지금처럼 화면 값으로, 이미 검증된 방식 유지)
 const ANG3 = ['knee', 'kneeL', 'kneeR', 'elbow', 'elbowL', 'elbowR', 'hipAng', 'shFlex'];
+// 화면 각도를 믿을 수 있는지: 관절 양쪽 뼈가 카메라 쪽으로 누워(짧게 보여) 있으면 화면 각도는 엉터리(어시스트 딥스에서 팔꿈치 10°로 나옴)
+const inPlane = (a, b) => { const n = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); return n ? Math.hypot(a.x - b.x, a.y - b.y) / n : 1; };
 function with3D(x, front) {
   if (!x.ok || !Number.isFinite(x.knee3)) return x;
   const y = { ...x };
   for (const k of ANG3) if (Number.isFinite(x[k + '3'])) y[k] = x[k + '3'];
+  // 곧게 편 관절은 3D가 10~20° 굽은 것처럼 나옴(2026-12-23 수업 영상: 데드리프트 편 팔이 화면 171~179°, 3D 153~163°)
+  // → 화면에서도 거의 펴져 있고 3D도 크게 굽지 않았으면 화면 값을 씀
+  for (const k of ANG3) if (x[k] > 160 && x[k + '3'] > 140) y[k] = Math.max(x[k], y[k]);
   y.elbowUse = front ? Math.min(y.elbowL, y.elbowR) : y.elbow;
   return y;
 }
+// 옆모습: 화면 각도를 쓰되, 카메라 쪽으로 누워 짧게 보이는 팔만 3D로 보정 (횟수 세기에는 안 씀)
+const sideFix = x => { if (!x.ok || !Number.isFinite(x.elbowLs)) return x; const elbow = x.side === 'L' ? x.elbowLs : x.elbowRs; return { ...x, elbowL: x.elbowLs, elbowR: x.elbowRs, elbow, elbowUse: elbow }; };
 const minOf = (fr, k) => { let m = Infinity; for (const x of fr) if (Number.isFinite(x[k])) m = Math.min(m, x[k]); return m; };
 // 스쿼트류 확인: 엉덩이~발목 세로 거리가 한 반복 안에서 7% 넘게 줄었는지. 정면·옆·대각선 어디서 찍어도 같은 뜻
 const legDrop = fr => { const v = fr.map(x => x.legY).filter(Number.isFinite); return v.length > 2 && Math.min(...v) < Math.max(...v) * 0.93; };
@@ -277,13 +284,13 @@ const EXERCISES = {
     confirm: fr => maxOf(fr, 'elbow') - minOf(fr, 'elbow') > 35,
     name: '오버헤드 프레스', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
     guide: '옆이나 앞에서 찍어 주세요.',
-    signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120,
+    signal: (f, b) => ((b.wristYavg - b.shY) - (f.wristYavg - f.shY)) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120,
   },
   row: {
     confirm: fr => minOf(fr, 'elbow') < 135,
     name: '바벨 / 덤벨 로우', views: ['side'], req: UPPER, feet: false, phases: ['당김', '내림'], con: 1, mover: 'wristY', upper: true,
     guide: '옆에서 찍어 주세요.',
-    signal: (f, b) => (b.wristY - f.wristY) / b.armLen, minPeak: 0.2, rest: f => f.elbow > 140 && f.lean > 20,
+    signal: (f, b) => ((b.wristY - b.shY) - (f.wristY - f.shY)) / b.armLen, minPeak: 0.13, enter: 0.1, rest: f => f.elbow > 140 && f.lean > 20,
   },
   pulldown: {
     name: '랫풀다운', views: ['front', 'side'], req: [11, 12, 13, 14, 15, 16], feet: false, phases: ['당김', '올라감'], con: 1, mover: 'wristYtop', upper: true,
@@ -325,9 +332,9 @@ const EXERCISES = {
   fly: { kind: 'fly', name: '플라이 머신 (펙덱) / 케이블 플라이', views: ['front'], req: UPPER, feet: false, phases: ['모음', '벌림'], con: 1, mover: 'wristX', upper: true,
     guide: '정면에서 찍어 주세요.', signal: (f, b) => (b.wristDX - f.wristDX) / Math.max(b.wristDX, 0.5), minPeak: 0.35, rest: f => f.wristDX > 1.4 },
   dbpress: { kind: 'ohp', seated: true, dumbbell: true, confirm: fr => maxOf(fr, 'elbow') - minOf(fr, 'elbow') > 35, name: '덤벨 숄더프레스', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
-    guide: '앞에서 찍으면 양팔 균형까지, 옆에서 찍으면 허리 젖힘까지 봐요.', signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.3, rest: f => f.elbow < 120 },
+    guide: '앞에서 찍으면 양팔 균형까지, 옆에서 찍으면 허리 젖힘까지 봐요.', signal: (f, b) => ((b.wristYavg - b.shY) - (f.wristYavg - f.shY)) / b.armLen, minPeak: 0.3, rest: f => f.elbow < 120 },
   shoulderpress: { kind: 'ohp', seated: true, confirm: fr => maxOf(fr, 'elbow') - minOf(fr, 'elbow') > 35, name: '숄더프레스 머신', views: ['side', 'front'], req: UPPER, feet: false, phases: ['밀어올림', '내려옴'], con: 1, mover: 'wristYavg', upper: true,
-    guide: '옆이나 앞에서 찍어 주세요.', signal: (f, b) => (b.wristYavg - f.wristYavg) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120 },
+    guide: '옆이나 앞에서 찍어 주세요.', signal: (f, b) => ((b.wristYavg - b.shY) - (f.wristYavg - f.shY)) / b.armLen, minPeak: 0.35, rest: f => f.elbow < 120 },
   frontraise: { kind: 'frontraise', name: '프론트 레이즈', views: ['side'], req: UPPER, feet: false, phases: ['올림', '내림'], con: 1, mover: 'wristY', upper: true,
     guide: '옆에서 찍어 주세요.', signal: (f, b) => (f.shFlex - b.shFlex) / 90, minPeak: 0.4, rest: f => f.shFlex < 40 },
   pushdown: { kind: 'pushdown', name: '케이블 푸쉬다운', views: ['side'], req: UPPER, feet: false, phases: ['폄', '올라옴'], con: 1, mover: 'wristY', upper: true,
@@ -382,6 +389,7 @@ class MoveAnalyzer {
     if (ok) this.okFrames++;
     const f = this._metrics(p);
     if (wl && wl.length > 28) this._metrics3D(f, wl);
+    f.p = p.map(q => ({ ...q })); f.wl = wl && wl.length > 28 ? wl : null; // 영상을 다 본 뒤 보이는 쪽을 정해 다시 재려고 보관
     f.t = t; f.ok = ok; f.vis = vis; f.back = Number.isFinite(back) ? back : NaN;
     f.msg = !inside ? (ex.feet ? '발끝까지 화면에 나오게 해 주세요' : '손끝까지 화면에 나오게 해 주세요') : (vis < this.o.minVis ? '몸이 잘 안 보여요 (조명·옷·각도 확인)' : '');
     this.lastFrame = f;
@@ -420,7 +428,7 @@ class MoveAnalyzer {
     f.uArm = Math.atan2((p[E].x - p[S].x) * facing, Math.max(p[E].y - p[S].y, 1e-6)) * D; // 위팔이 앞으로 들린 각도
     f.wristY = p[Wr].y; f.wristX = p[Wr].x; f.wristYavg = (p[15].y + p[16].y) / 2; f.wristDiff = p[15].y - p[16].y;
     f.wristYtop = Math.min(p[15].y, p[16].y); f.elbowTop = p[15].y <= p[16].y ? f.elbowL : f.elbowR; // 더 높이 있는 손 (한 팔 랫풀다운 대응)
-    f.wristYlow = Math.max(p[15].y, p[16].y);
+    f.topL = p[15].y <= p[16].y; f.wristYlow = Math.max(p[15].y, p[16].y);
     f.footX = (p[He].x + p[Ft].x) / 2; // 발 중앙
     f.sideHipY = p[Hh].y; f.sideKneeY = p[K].y; f.heelY = p[He].y; f.toeY = p[Ft].y; f.thigh = dist(p[Hh], p[K]);
     f.abdL = ang3(p[23], p[11], p[13]); f.abdR = ang3(p[24], p[12], p[14]);
@@ -435,7 +443,10 @@ class MoveAnalyzer {
     const leftSign = Math.sign(p[23].x - p[24].x) || 1;
     f.shift = (hip.x - ank.x) * leftSign / hipW;
     f.tilt = Math.atan2(p[23].y - p[24].y, hipW) * D;
-    f.elbowUse = this.base?.view === 'front' || (!this.base && this.o.view === 'front') ? Math.min(f.elbowL, f.elbowR) : f.elbow;
+    f.useMin = this.base?.view === 'front' || (!this.base && this.o.view === 'front');
+    f.elbowUse = f.useMin ? Math.min(f.elbowL, f.elbowR) : f.elbow;
+    // 한쪽 팔이 계속 안 보이는 영상(한 팔 운동·먼 쪽 팔 가려짐)은 보이는 손만으로 높이를 잼
+    if (this.oneArm) { f.wristYavg = f.wristYtop = f.wristYlow = f.wristY; f.elbowTop = f.elbow; f.topL = side === 'L'; }
     return f;
   }
 
@@ -449,6 +460,9 @@ class MoveAnalyzer {
     f.knee3 = L ? f.kneeL3 : f.kneeR3; f.elbow3 = L ? f.elbowL3 : f.elbowR3;
     f.hipAng3 = L ? a(11, 23, 25) : a(12, 24, 26);
     f.shFlex3 = L ? a(23, 11, 13) : a(24, 12, 14);
+    // 팔이 카메라 쪽으로 누워 짧게 보일수록(위팔·아래팔 중 하나라도 실제 길이의 75% 아래) 화면 각도 대신 3D 각도를 섞음, 55% 아래면 3D만. 화면 각도가 75°보다 작게(말이 안 되게 많이 굽게) 나올 때만
+    const fix = (S, E, W, v2, v3) => { const w = clamp01((0.75 - Math.min(inPlane(wl[S], wl[E]), inPlane(wl[E], wl[W]))) / 0.2); return Number.isFinite(v3) && v2 < 75 && v3 > v2 ? v2 * (1 - w) + v3 * w : v2; };
+    f.elbowLs = fix(11, 13, 15, f.elbowL, f.elbowL3); f.elbowRs = fix(12, 14, 16, f.elbowR, f.elbowR3);
   }
 
   _calib(f) {
@@ -467,9 +481,15 @@ class MoveAnalyzer {
     const m = k => median(fr.map(b => b[k]));
     const ex = this.ex, wr = m('widthRatio');
     let view = this.o.view;
-    if (view === 'auto') view = ex.views.length === 1 ? ex.views[0] : wr > 0.57 ? 'front' : wr < 0.25 ? 'side' : 'diag';
+    // 옆에서만 채점하는 종목도 실제 촬영 방향을 재서, 대각선이면 3D 각도로 채점 (2026-12-23: 전에는 무조건 옆모습으로 봐서 대각선 영상 각도가 틀렸음). 벤치는 누워 있어 구분 불가
+    let oblique = false;
+    if (view === 'auto' && ex.views.length === 1) {
+      oblique = ex.views[0] === 'side' && this.o.exercise !== 'bench' && wr >= (ex.upper ? 0.32 : 0.25); // 상체 종목은 확인된 옆모습 푸쉬다운이 0.30
+      view = oblique ? 'diag' : ex.views[0];
+    }
+    if (view === 'auto') view = wr > 0.57 ? 'front' : wr < 0.25 ? 'side' : 'diag';
     const b = {
-      view, side: this.base?.side || fr[fr.length - 1].side, facing: this.base?.facing || (fr.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1), // 여러 프레임 다수결 (얼굴이 흐리거나 돌아가면 한 프레임 값은 뒤집힘)
+      view, oblique, side: this.base?.side || fr[fr.length - 1].side, facing: this.base?.facing || (fr.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1), // 여러 프레임 다수결 (얼굴이 흐리거나 돌아가면 한 프레임 값은 뒤집힘)
       widthRatio: wr, hipY: m('hipY'), L: Math.max(m('ankY') - m('hipY'), 1), heelY: m('heelY'), toeY: m('toeY'), thigh: m('thigh'),
       valL: m('valL'), valR: m('valR'), kneeRatio: m('kneeRatio'), shift: m('shift'), tilt: m('tilt'),
       shY: m('shY'), legY: m('legY'), knee: m('knee'), shFlex: m('shFlex'), wristDX: m('wristDX'), uArm: m('uArm'), hipAng: m('hipAng'), wristY: m('wristY'), wristYavg: m('wristYavg'), wristYtop: m('wristYtop'), wristYlow: m('wristYlow'), elbow: m('elbow'),
@@ -481,7 +501,7 @@ class MoveAnalyzer {
     b.mPerPx = ex.upper
       ? (this.o.heightCm / 100) * 0.186 / Math.max(pct(fr.map(x => x.uArmLen), 0.9), 1)
       : (this.o.heightCm / 100) * 0.779 / Math.max(pct(fr.map(x => x.legPath), 0.9), 1);
-    b.viewMismatch = !ex.views.includes(view)
+    b.viewMismatch = (!ex.views.includes(view) && !oblique)
       || (this.o.view === 'auto' && this.o.exercise !== 'bench' && ex.views.length === 1 && ex.views[0] === 'side' && wr > 0.45)
       || (this.o.view === 'auto' && ex.views.length === 1 && ex.views[0] === 'front' && wr < 0.3);
     return b;
@@ -577,7 +597,7 @@ class MoveAnalyzer {
 
   _scoreRep(c) {
     const b = this.base, ex = this.ex, o = this.o;
-    const okF = c.fr.filter(x => x.ok).map(x => b.view === 'side' ? x : with3D(x, b.view === 'front'));
+    const okF = c.fr.filter(x => x.ok).map(x => b.view === 'side' ? sideFix(x) : with3D(x, b.view === 'front'));
     const conf = okF.length / Math.max(c.fr.length + c.lost, 1);
     const near = okF.filter(x => x.s >= c.peak * 0.85);   // 동작 끝 근처
     const restish = okF.filter(x => x.s <= c.peak * 0.45);  // 시작/끝 근처
@@ -590,10 +610,11 @@ class MoveAnalyzer {
     };
     const conT = ex.con === 1 ? r.t1 : r.t2, ecc = ex.con === 1 ? r.t2 : r.t1;
     const disp = Math.abs(c.peakMover - (ex.con === 1 ? c.startMover : c.endMover));
+    r.peak = c.peak;
     r.vel = c.partial ? 0 : disp * b.mPerPx / Math.max(conT, 0.05);
     r.ecc = ecc; r.conT = conT;
     if (c.partial) { r.partial = c.partial; r.note = c.partial === 'start' ? '영상이 동작 중간에서 시작돼서 속도·템포는 빼고 채점했어요' : '영상이 동작 중간에서 끝나서 속도·템포는 빼고 채점했어요'; }
-    const side = b.view === 'side' && !b.viewMismatch, front = b.view === 'front' && !b.viewMismatch;
+    const pureSide = b.view === 'side' && !b.viewMismatch, side = pureSide || (b.oblique && !b.viewMismatch), front = b.view === 'front' && !b.viewMismatch;
     const add = (key, label, detail, pen, joint) => r.faults.push({ key, label, detail, pen: Math.round(pen), joint });
     const good = t => r.good.push(t);
     const stat = t => r.stats.push(t);
@@ -626,7 +647,7 @@ class MoveAnalyzer {
     // 바른 자세도 등 윤곽이 몸통 길이의 3~9%씩 튀는 일이 흔했음 → 한 장면이 아니라 3장 연속으로 휜 값만 보고,
     // 6% 넘으면 '의심(참고)' 표시만, 10% 넘을 때만 −5 감점. 윤곽이 반복의 60% 이상 잡혔을 때만 판정
     const backCheck = (frs, ref, where) => {
-      if (!side) return;
+      if (!pureSide) return;
       const vals = frs.map(x => x.back);
       const fin = vals.filter(Number.isFinite);
       if (fin.length < 3 || fin.length < vals.length * 0.6 || !Number.isFinite(ref)) { r.backNA = true; stat('허리 라인 측정 안 됨'); return; }
@@ -745,8 +766,10 @@ class MoveAnalyzer {
       case 'deadlift': {
         const top = P(near, 'hipAng', 0.9), back = -P(near, 'lean', 0.1);
         stat(`꼭대기 고관절 ${r0(top)}° · 상체 젖힘 ${Math.max(0, r0(back))}°`);
-        if (top < 165) add('lockout', '끝까지 일어서지 않았어요', `꼭대기에서 고관절이 ${r0(top)}° (170° 이상으로 완전히 펴기)`, clamp01((165 - top) / 25) * 20 + 5, 'hip');
-        else good('잠금(락아웃) 완료');
+        // AI 엉덩이 점이 살짝 뒤에 찍혀서 똑바로 서도 155~162°로 나오는 영상이 많음(2026-12-23 수업 영상 3개) → 상체가 거의 서 있으면(18° 이내) 150°부터 인정
+        const upr = P(near, 'trunk', 0.1);
+        if (c.partial !== 'end' && top < (upr <= 18 ? 150 : 165)) add('lockout', '끝까지 일어서지 않았어요', `꼭대기에서 고관절이 ${r0(top)}° (170° 이상으로 완전히 펴기)`, clamp01((165 - top) / 25) * 20 + 5, 'hip');
+        else if (c.partial !== 'end' || top >= 165) good('잠금(락아웃) 완료');
         if (back > 10) add('hyperext', '위에서 허리를 뒤로 젖혀요', `꼭대기에서 상체가 뒤로 ${r0(back)}° 넘어갔어요 (똑바로 서면 끝)`, clamp01((back - 10) / 15) * 15 + 5, 'back');
         // 시작 자세 (2026-12-21 사용자 확인 기준, 컨벤셔널): 고관절 굽힘 80~100°, 무릎 굽힘 60~80°, 고관절:무릎 1.2~1.5 : 1,
         // 엉덩이는 무릎보다 높고 어깨보다 낮게, 어깨는 바보다 살짝 앞, 상체는 수직에서 50~65°. 화면 각도 오차를 감안해 감점은 넓게 잡음
@@ -770,8 +793,8 @@ class MoveAnalyzer {
         const armD = P(ph1, 'elbow', 0.1);
         if (Number.isFinite(armD) && armD < 150) add('armbend', '팔을 굽혀서 당겨요', `들어 올릴 때 팔꿈치가 ${r0(armD)}°까지 굽었어요 (팔은 곧게 편 채 다리와 엉덩이로)`, 6, 'arm');
         const far = pct(ph1.map(x => Math.abs(x.wristX - x.footX) / b.L), 0.9);
-        stat(`바와 발 중앙 거리 ${r0(far * 100)}%`);
-        if (far > 0.15) add('barfar', '바가 몸에서 멀어요', `손(바)이 발 중앙에서 다리 길이의 ${r0(far * 100)}%만큼 떨어졌어요 (정강이·허벅지에 붙여서)`, clamp01((far - 0.15) / 0.15) * 15 + 5, 'arm');
+        if (pureSide) stat(`바와 발 중앙 거리 ${r0(far * 100)}%`);
+        if (!pureSide) ; else if (far > 0.15) add('barfar', '바가 몸에서 멀어요', `손(바)이 발 중앙에서 다리 길이의 ${r0(far * 100)}%만큼 떨어졌어요 (정강이·허벅지에 붙여서)`, clamp01((far - 0.15) / 0.15) * 15 + 5, 'arm');
         else good('바가 몸 가까이 지나감');
         backCheck(ph1.filter(x => x.s <= c.peak * 0.6), pct(near.map(x => x.back), 0.5), '바를 들어 올리는 초반에');
         if (!c.partial && ecc < 1.5) add('tempo', '내려놓을 때 너무 빨라요', `${ecc.toFixed(1)}초 (조절하면서 1.5초 이상)`, ecc < 1 ? 8 : 5, null);
@@ -789,7 +812,7 @@ class MoveAnalyzer {
         if (hinge < 45) add('hinge', '덜 숙였어요', `상체를 ${r0(hinge)}°만 숙였어요 (햄스트링이 당길 때까지, 보통 60~80°)`, 10, 'back');
         else good('충분히 숙임');
         const far = pct(near.map(x => Math.abs(x.wristX - x.footX) / b.L), 0.9);
-        if (far > 0.18) add('barfar', '바가 몸에서 멀어요', `아래에서 손이 발 중앙보다 다리 길이의 ${r0(far * 100)}% 앞에 있어요 (허벅지를 타고 내려가기)`, clamp01((far - 0.18) / 0.15) * 15 + 5, 'arm');
+        if (pureSide && far > 0.18) add('barfar', '바가 몸에서 멀어요', `아래에서 손이 발 중앙보다 다리 길이의 ${r0(far * 100)}% 앞에 있어요 (허벅지를 타고 내려가기)`, clamp01((far - 0.18) / 0.15) * 15 + 5, 'arm');
         const back = -pct(restish.map(x => x.lean), 0.1);
         if (back > 10) add('hyperext', '위에서 허리를 뒤로 젖혀요', `꼭대기에서 상체가 뒤로 ${r0(back)}°`, 10, 'back');
         backCheck(near, b.back, '숙인 지점에서');
@@ -1074,7 +1097,7 @@ class MoveAnalyzer {
       }
     }
     // 목 들림·숙임 (2026-12-21 사용자 요청): 옆모습에서 동작 끝 지점의 머리 각도를 시작·끝 자세(선 자세)와 비교. 몸통 대비 30° 넘게 꺾이면 감점
-    if (side && !c.partial) {
+    if (pureSide && !c.partial) {
       const hN = near.map(x => x.head).filter(Number.isFinite), hR = restish.map(x => x.head).filter(Number.isFinite);
       if (hN.length >= 3 && hR.length >= 3) {
         const ref = pct(hR, 0.5), d = (pct(hN, 0.5) - ref) * -Math.sign(ref || 1); // + 위로 들림, - 아래로 숙임
@@ -1092,8 +1115,34 @@ class MoveAnalyzer {
   }
 
   // ---- 업로드 영상: 전체를 본 뒤 다시 세기 (시작할 때 안 멈춰도, 다 안 돌아와도 셈) ----
+  // 영상 전체에서 더 잘 보이는 쪽 팔·다리 하나로 고정해 모든 장면을 다시 잼 (장면마다 왼쪽·오른쪽이 바뀌면 각도가 튐)
+  _fixSide() {
+    const fr = this.all.filter(f => f.ok && f.p);
+    if (fr.length < 10) return;
+    const arm = [[11, 13, 15], [12, 14, 16]], leg = [[23, 25, 27], [24, 26, 28]];
+    const vis = ids => median(fr.map(f => Math.min(...ids.map(i => f.p[i].v))));
+    const [aL, aR] = arm.map(vis), [lL, lR] = leg.map(vis);
+    const side = (this.ex.upper ? aL - aR : lL - lR) >= 0 ? 'L' : 'R';
+    this.oneArm = this.ex.upper && Math.min(aL, aR) < 0.35 && Math.max(aL, aR) > 0.6;
+    const base = this.base, facing = fr.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1;
+    this.base = { side, facing, view: base?.view };
+    this.all = this.all.map(f => {
+      if (!f.p) return f;
+      const g = this._metrics(f.p);
+      if (f.wl) this._metrics3D(g, f.wl);
+      // 어깨·팔꿈치는 잘 보이고 손만 덤벨·트레이너 손에 살짝 가린 장면은 살림 (한 팔 로우)
+      const [S, E, W] = arm[side === 'L' ? 0 : 1].map(i => f.p[i]);
+      const ok = f.ok || (this.ex.upper && Math.min(S.v, E.v) >= 0.5 && W.v >= 0.25 && E.in && W.in);
+      return Object.assign(g, { p: f.p, wl: f.wl, t: f.t, ok, vis: f.vis, back: f.back, msg: f.msg });
+    });
+    this.base = base ? { ...base, side } : { side };
+    this.okFrames = this.all.filter(f => f.ok).length;
+  }
+
   offline() {
-    const ex = this.ex, okAll = this.all.filter(f => f.ok);
+    const ex = this.ex;
+    this._fixSide();
+    const okAll = this.all.filter(f => f.ok);
     if (okAll.length < 10) return;
     // 종목별 '쉬는 자세' 쪽 극값: 그 근처 프레임들로 기준을 잡음
     const key = { squat: ['legY', 0.95], lunge: ['hipY', 0.05], deadlift: ['hipAng', 0.05], rdl: ['hipAng', 0.95], bench: ['wristY', 0.05], ohp: ['wristYavg', 0.95], row: ['wristY', 0.95], curl: ['elbowUse', 0.95], pulldown: ['wristYtop', 0.05], raise: [null, 0.05], legpress: ['knee', 0.95], legext: ['knee', 0.05], legcurl: ['knee', 0.95], pullup: ['shY', 0.95], srow: ['elbow', 0.95], armpull: ['shFlex', 0.95], press: ['elbow', 0.05], fly: ['wristDX', 0.95], frontraise: ['shFlex', 0.05], pushdown: ['elbow', 0.05], dips: ['shY', 0.05] }[ex.kind || this.o.exercise] || ['hipY', 0.05];
@@ -1105,8 +1154,8 @@ class MoveAnalyzer {
     const spread = range(okAll.map(val)) || 1;
     let restF = (useC ? restC : okAll).filter(f => Math.abs(val(f) - target) < spread * 0.08);
     if (restF.length < 5) restF = okAll.slice().sort((a, b) => Math.abs(val(a) - target) - Math.abs(val(b) - target)).slice(0, 10);
-    const keepBase = this.base;
-    this.base = null;
+    const keepBase = this.base && this.base.view ? this.base : null;
+    this.base = { side: this.base?.side };
     this.base = this._makeBase(restF);
     this.base.facing = okAll.reduce((t, x) => t + (x.facing || 0), 0) >= 0 ? 1 : -1;
     if (keepBase && this.o.view === 'auto' && ex.views.length > 1) { this.base.view = keepBase.view; this.base.viewMismatch = keepBase.viewMismatch; }
@@ -1141,6 +1190,21 @@ class MoveAnalyzer {
       rep.velLoss = ref > 0 && !rep.partial ? 1 - rep.vel / ref : 0;
       this.reps.push(rep); this.cur = null; this.state = 'rest';
     }
+    // 영상 처음·끝에 잘린 반쪽 동작이 끝 지점까지 안 갔으면(온전한 반복의 절반 남짓도 안 됨) 횟수에서 뺌. 온전한 반복 중 가장 작은 것과 비교
+    const full = this.reps.filter(r => !r.partial).map(r => r.peak);
+    if (full.length) {
+      const need = Math.min(...full) * 0.56;
+      this.reps = this.reps.filter(r => !r.partial || r.peak >= need);
+      this.reps.forEach((r, i) => { r.n = i + 1; });
+    }
+    // 상체 종목에서 손 위치가 한 장면 사이에 팔 길이의 35% 넘게 튀는 일이 잦으면(8% 이상) 팔을 놓친 것 → 점수를 내지 않음.
+    // 2026-12-23 수업 영상 40개: 제대로 잡힌 영상은 모두 5% 이하, 팔을 놓친 2개는 13%·31%
+    if (ex.upper) {
+      const seen = this.all.filter(f => Number.isFinite(f.wristY)), gap = f => f.wristY - f.shY;
+      const jumps = seen.filter((f, i) => i && f.t - seen[i - 1].t < 0.2 && Math.abs(gap(f) - gap(seen[i - 1])) > 0.35 * this.base.armLen).length;
+      this.armLost = seen.length > 20 && jumps / seen.length > 0.08;
+      if (this.armLost) this.reps.forEach(r => { r.score = null; r.faults = []; r.note = '팔을 자주 놓쳐서 판정 보류'; });
+    }
     this._makeBase = save;
     return this.reps;
   }
@@ -1153,7 +1217,7 @@ class MoveAnalyzer {
     const issues = Object.values(cnt).sort((a, b) => b.n - a.n);
     const maxLoss = reps.length > 1 ? Math.max(...reps.map(r => r.velLoss || 0)) : 0;
     const firstBad = reps.find(r => (r.velLoss || 0) > 0.2);
-    return { count: reps.length, avg, issues, maxLoss, stopAt: firstBad?.n || null, view: this.base?.view, viewMismatch: this.base?.viewMismatch, quality: this.frames ? this.okFrames / this.frames : 0 };
+    return { count: reps.length, avg, issues, maxLoss, stopAt: firstBad?.n || null, view: this.base?.view, viewMismatch: this.base?.viewMismatch, armLost: !!this.armLost, quality: this.frames ? this.okFrames / this.frames : 0 };
   }
 }
 
@@ -1677,7 +1741,7 @@ function sequential(onFrame, fps, dur) {
       if (t - last >= 1 / fps - 0.005) {
         video.pause(); clearTimeout(stall); working = true; last = t;
         try { await onFrame(t); }
-        catch (e) { if (e?.message === 'nobody') return finish('nobody'); if (/abort/i.test(String(e?.message || e))) { done = true; return resolve(Promise.reject(e)); } console.warn(e); }
+        catch (e) { if (e?.message === 'nobody') return finish('nobody'); if (/abort|masks_empty/i.test(String(e?.message || e))) { done = true; clearTimeout(stall); video.removeEventListener('ended', onEnd); video.pause(); return resolve(Promise.reject(e)); } console.warn(e); }
         working = false;
         if (video.ended || t >= dur - 0.06) return finish('ok');
       }
@@ -1908,8 +1972,9 @@ function showResults(isLive = false) {
   const warn = [];
   const ex = EXN();
   if (s.viewMismatch) warn.push(`${ex.name}은(는) ${ex.views.map(v => VIEW_NAME[v]).join(' 또는 ')}에서 찍어야 정확해요. 지금 영상은 방향이 달라 일부 항목만 채점했어요.`);
-  else if (s.view === 'diag') warn.push('사선으로 찍혀서 정확도가 떨어져요. 가동범위와 속도 위주로만 채점했어요. 앞이나 옆에서 다시 찍어 주세요.');
+  else if (s.view === 'diag') warn.push('대각선 영상이라 각도는 3D로 추정했어요(5~10° 오차 가능). 바와 몸 사이 거리, 목·허리 라인처럼 옆에서만 보이는 항목은 채점하지 않았어요.');
   if (!isLive && s.quality < 0.6) warn.push(`몸이 잘 보인 프레임이 ${Math.round(s.quality * 100)}%뿐이에요. ${ex.feet ? '머리부터 발끝까지' : '상체와 손끝까지'} 나오게, 밝은 곳에서 찍으면 더 정확해요.`);
+  if (s.armLost) warn.push('팔이 몸이나 머리에 가려져 손 위치를 자주 놓쳤어요. 횟수가 틀릴 수 있어서 점수는 내지 않았어요. 옆이나 앞쪽 대각선에서, 카메라를 고정하고 다시 찍어 주세요.');
   if (!s.count) warn.push(`반복 동작을 찾지 못했어요. 종목이 "${ex.name}"이 맞는지, 시작 자세에서 1~2초 멈춘 장면이 있는지 확인해 주세요.`);
   if (s.count && s.view === 'side' && BACK_EX.includes($('exercise').value) && !reps.some(r => Number.isFinite(r.backRound))) warn.push('등 윤곽을 잡지 못해서 허리 말림은 채점하지 않았어요 (감점 없음). 몸에 붙는 옷을 입고, 등 뒤가 벽처럼 단순한 곳에서 찍으면 잘 잡혀요.');
   if (s.count && ex.views.length > 1 && s.view === 'side') warn.push('옆 영상이라 좌우 차이(무릎 모임, 양손 높이 등)는 판단하지 않았어요. 앞 영상도 한 번 찍어 보세요.');
