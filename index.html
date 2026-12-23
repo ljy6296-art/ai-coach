@@ -806,7 +806,9 @@ class MoveAnalyzer {
         // 2026-12-21 사용자 확인 기준: 무릎 굽힘 15~30°, 고관절 굽힘 80~100° (고관절:무릎 약 3~5 : 1). 측정 오차 감안해 굽힘 40° 넘으면 감점
         const kf = 180 - kMin, hf = 180 - P(near, 'hipAng', 0.1);
         stat(`무릎 굽힘 ${r0(kf)}° · 고관절 굽힘 ${r0(hf)}°` + (kf >= 8 ? ` (${(hf / kf).toFixed(1)} : 1)` : ''));
-        if (kMin < 140) add('kneebend', '무릎을 너무 굽혀요', `무릎을 ${r0(kf)}° 굽혀 스쿼트처럼 됐어요 (15~30°만 살짝 굽히고 엉덩이를 뒤로)`, clamp01((140 - kMin) / 30) * 20 + 5, 'knee');
+        // 대각선(3D 추정)은 무릎이 10° 이상 더 굽은 것처럼 나와서 그만큼 여유를 둠
+        const kLim = b.oblique ? 130 : 140;
+        if (kMin < kLim) add('kneebend', '무릎을 너무 굽혀요', `무릎을 ${r0(kf)}° 굽혀 스쿼트처럼 됐어요 (15~30°만 살짝 굽히고 엉덩이를 뒤로)`, clamp01((kLim - kMin) / 30) * 20 + 5, 'knee');
         else if (kMin > 176) add('kneelock', '무릎을 완전히 펴고 있어요', '무릎을 15~30° 살짝 굽혀 주세요 (무릎을 잠그면 허리·햄스트링에 부담)', 5, 'knee');
         else good('무릎 각도 유지');
         if (hinge < 45) add('hinge', '덜 숙였어요', `상체를 ${r0(hinge)}°만 숙였어요 (햄스트링이 당길 때까지, 보통 60~80°)`, 10, 'back');
@@ -894,7 +896,8 @@ class MoveAnalyzer {
         if (tr < 30) add('torso_up', '상체가 너무 서 있어요', `상체가 ${r0(tr)}°만 숙여져 있어요 (45°에서 거의 수평까지 숙이기)`, clamp01((30 - tr) / 20) * 15 + 5, 'back');
         else good('숙인 각도 좋음');
         swingCheck(15);
-        if (eMin > 100) add('pull_rom', '덜 당겨요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (팔꿈치가 몸통 뒤까지 오게)`, clamp01((eMin - 100) / 40) * 20 + 5, 'arm');
+        // 2026-12-23 트레이너 확인: 팔꿈치 114~131°로 재진 바벨로우 2명은 충분히 당긴 것 → 100°에서 135°로 완화
+        if (eMin > 135) add('pull_rom', '덜 당겨요', `팔꿈치를 ${r0(eMin)}°까지만 굽혔어요 (팔꿈치가 몸통 뒤까지 오게)`, clamp01((eMin - 135) / 25) * 20 + 5, 'arm');
         else good('끝까지 당김');
         backCheck(okF, b.back, '당기는 동안');
         softKneeCheck();
@@ -1172,7 +1175,8 @@ class MoveAnalyzer {
       if (first) {
         first = false;
         const s0 = ex.signal(f, this.base);
-        if (s0 >= ex.minPeak) { // 영상이 동작 중간(끝 지점 근처)에서 시작: 돌아오는 구간만이라도 한 번으로 셈
+        // 데드리프트는 바닥에서 들어올린 횟수로 셈: 이미 서 있는 상태로 시작하면 첫 내려놓기는 안 셈 (2026-12-23 트레이너 확인)
+        if (s0 >= ex.minPeak && this.o.exercise !== 'deadlift') { // 영상이 동작 중간(끝 지점 근처)에서 시작: 돌아오는 구간만이라도 한 번으로 셈
           this.state = 'move'; this.trough = undefined;
           this.cur = { tStart: f.t, fr: [], peak: s0, tPeak: f.t, lost: 0, startMover: f[ex.mover], peakMover: f[ex.mover], partial: 'start' };
         }
