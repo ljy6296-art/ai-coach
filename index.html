@@ -14,13 +14,7 @@
   --ink:#16191d;--mut:#535b64;--rule:#d9dee3;--paper:#fff;--soft:#f2f4f6;
   --warn:#ffc21a;--warn-ink:#3d2c00;--warn-soft:#fff4d1;--bad:#cf2417;--bad-soft:#fdeae8;--good:#0a6b3d;
   --r:10px;--ease:cubic-bezier(.16,1,.3,1)}
-/* 부위 = 노선색 */
-:root,[data-part="하체"]{--line:#00793b;--deep:#005c2c;--tint:#e8f4ec}
-[data-part="등"]{--line:#1f4fd8;--deep:#163da9;--tint:#eaeffc}
-[data-part="가슴"]{--line:#8436a5;--deep:#662681;--tint:#f5ebf9}
-[data-part="어깨"]{--line:#006c88;--deep:#005167;--tint:#e5f2f6}
-[data-part="삼두"]{--line:#7d5120;--deep:#603c14;--tint:#f6efe6}
-[data-part="이두"]{--line:#b81c6c;--deep:#901251;--tint:#fcebf3}
+:root{--line:#1f4fd8;--deep:#173fb3;--tint:#edf2ff;--head:var(--line);--head-ink:#fff;--on:#fff;--bar:var(--line);--sbar:#fff}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
@@ -35,8 +29,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .wrap{max-width:1160px;margin:0 auto;padding:0 16px}
 
 /* 머리띠 */
-.band{background:var(--line);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 20px;transition:background-color .25s var(--ease)}
-.band :focus-visible{outline-color:#fff}
+.band{background:var(--head);color:var(--head-ink);padding:calc(18px + env(safe-area-inset-top)) 0 20px}
+.band :focus-visible{outline-color:currentColor}
 h1{font-size:1.625rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
 .claim{margin-top:8px;max-width:34em;font-size:1rem;line-height:1.5}
 .priv{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.875rem;font-weight:600}
@@ -50,28 +44,27 @@ body:not([data-state=idle]) .band .wrap{display:flex;flex-wrap:wrap;align-items:
 body:not([data-state=idle]) h1{font-size:1rem;font-weight:700;letter-spacing:-.01em}
 body:not([data-state=idle]) #nowex{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.02em}
 
-/* 노선: 한 세트 = 한 줄, 한 회 = 한 역 */
-.rail{position:relative;display:flex;min-width:100%;width:max-content}
-.rail:before{content:"";position:absolute;left:0;right:0;top:19px;height:8px;border-radius:4px;background:var(--rail,var(--line))}
-.stn{all:unset;box-sizing:border-box;position:relative;flex:1 0 42px;display:grid;justify-items:center;gap:4px;font-size:.8125rem;font-weight:600;color:var(--lab,var(--mut));font-variant-numeric:tabular-nums}
-button.stn{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.dot{box-sizing:border-box;width:36px;height:36px;margin-top:5px;border-radius:50%;display:grid;place-items:center;background:#fff;border:4px solid var(--rail,var(--line));color:var(--ink);font-size:.9375rem;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;transition:transform .18s var(--ease)}
-#line .dot.c3{font-size:.8125rem}
-.dot.warn{background:var(--warn);border-color:var(--warn-ink);color:var(--warn-ink)}
-.dot.bad{background:var(--bad);border-color:#7d0f07;color:#fff}
-.dot.hold{background:var(--soft);border:3px dashed #6d7680;color:var(--mut);font-size:.6875rem}
-button.stn:hover .dot{transform:scale(1.1)}
-button.stn:focus-visible{outline:none}button.stn:focus-visible .dot{outline:3px solid var(--ink);outline-offset:2px}
-.sample .rail{--rail:#fff;--lab:#fff}
-.sample .dot{border-color:#fff}.sample .dot.ok{color:var(--deep)}
-.sample .dot.warn{border-color:#fff}
-#line{overflow-x:auto;overflow-y:hidden;padding:22px 0 4px;margin-top:6px;scrollbar-width:none;position:relative}
+/* 회차별 점수 막대: 누르면 그 장면부터 재생 */
+.bars{display:flex;gap:6px;align-items:flex-end;min-width:100%}
+.bar{all:unset;box-sizing:border-box;flex:1 0 34px;display:grid;justify-items:stretch;text-align:center;font-size:.8125rem;font-weight:600;color:var(--lab,var(--mut));font-variant-numeric:tabular-nums}
+.bar b{font-size:1rem;font-weight:800;letter-spacing:-.02em;color:var(--num,var(--ink));line-height:1.35}
+.bar i{height:calc(var(--h)*1px);border-radius:6px;background:var(--bar)}
+.bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
+.bar.hold i{background:none;border:2px dashed #8b949d}.bar.hold b{font-size:.8125rem;line-height:1.66}
+.bar span{margin-top:5px;padding:1px 0;border-radius:6px}
+button.bar{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.bar:hover i{filter:brightness(.88)}
+button.bar.now span{background:var(--ink);color:var(--paper);font-weight:800}
+button.bar:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
+.sample{--num:var(--head-ink);--lab:var(--head-ink);--bar:var(--sbar)}
+
+.sample .bar.bad i{background:var(--sbad,#ff8b7d)}
+#line{overflow-x:auto;overflow-y:hidden;padding:12px 3px 4px;margin-top:2px;scrollbar-width:none}
 #line::-webkit-scrollbar{display:none}
-#line .rail{min-height:64px}
-#line .none{position:absolute;top:58px;left:0;font-size:.875rem;color:var(--mut)}
-#train{position:absolute;left:-9px;top:-17px;width:18px;height:20px;fill:var(--ink);will-change:transform;z-index:2}
-.pop .dot{animation:pop .35s var(--ease)}
-@keyframes pop{from{transform:scale(.3)}}
+#line .bars{min-height:98px}
+#line .none{align-self:center;font-size:.9375rem;color:var(--mut)}
+.pop i{animation:grow .4s var(--ease);transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}}
 
 /* 화면 짜임 */
 main.wrap{display:grid;gap:28px;padding-top:22px;padding-bottom:48px}
@@ -83,20 +76,20 @@ body:not([data-state=idle]) #stagewrap{order:-1}
 #setup h2{font-size:1.25rem}
 
 /* 부위·종목 고르기 */
-.parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:14px}
-.parts label{display:grid;justify-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.parts span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:4px solid var(--line);color:var(--line);background:#fff;font-size:.9375rem;font-weight:800;letter-spacing:-.03em;transition:background-color .15s,color .15s}
-.parts label:hover span{background:var(--tint)}
-.parts input:checked+span{background:var(--line);color:#fff}
+.parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-top:14px;padding:4px;background:var(--soft);border-radius:var(--r)}
+.parts label{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.parts span{display:grid;place-items:center;min-height:44px;border-radius:7px;color:var(--mut);font-size:1rem;font-weight:700;letter-spacing:-.02em;transition:background-color .15s,color .15s}
+.parts label:hover span{color:var(--ink)}
+.parts input:checked+span{background:var(--line);color:var(--on)}
 .parts input:focus-visible+span,.exs input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .exs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .exs label{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .exs span{display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:var(--r);border:1.5px solid #b9c1c9;font-size:.9375rem;font-weight:600;line-height:1.3;transition:background-color .15s,border-color .15s}
 .exs label:hover span{border-color:var(--line);background:var(--tint)}
-.exs input:checked+span{background:var(--line);border-color:var(--line);color:#fff;font-weight:700}
+.exs input:checked+span{background:var(--tint);border-color:var(--line);box-shadow:inset 0 0 0 1px var(--line);color:var(--deep);font-weight:800}
 
 /* 찍는 법 */
-.guide{background:var(--tint);border-radius:var(--r);padding:16px;transition:background-color .25s var(--ease)}
+.guide{background:var(--tint);border-radius:var(--r);padding:16px}
 .gtop{display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;align-items:center}
 .gtop svg{width:100%;height:auto;display:block}
 .guide h2{font-size:1.0625rem}
@@ -119,15 +112,16 @@ details[open]>summary:after{transform:translateY(4px) rotate(225deg)}
 #optsum{font-weight:500;color:var(--mut);font-size:.875rem;line-height:1.35}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:6px 0 16px}
 .fields>label{display:grid;gap:5px;font-size:.875rem;font-weight:600;color:var(--mut);align-content:start}
-select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%;height:46px;border-radius:8px;border:1.5px solid #8b949d;background-color:#fff;color:var(--ink);padding:0 10px}
+select,input[type=number],textarea,.btn{color-scheme:inherit}
+select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%;height:46px;border-radius:8px;border:1.5px solid #8b949d;background-color:var(--paper);color:var(--ink);padding:0 10px}
 .fields .chk{display:flex;align-items:center;gap:10px;font-size:1rem;color:var(--ink);min-height:44px;align-self:end}
 .chk input{width:22px;height:22px;accent-color:var(--line);margin:0}
 
 /* 버튼 */
-.btn{appearance:none;font:inherit;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid #8b949d;min-height:48px;padding:0 16px;border-radius:var(--r);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
+.btn{appearance:none;font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1.5px solid #8b949d;min-height:48px;padding:0 16px;border-radius:var(--r);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
 .btn:hover{background:var(--soft);border-color:var(--ink)}
 .btn:active{background:var(--rule)}
-.btn.main{background:var(--line);border-color:var(--line);color:#fff;font-weight:800}
+.btn.main{background:var(--line);border-color:var(--line);color:var(--on);font-weight:800}
 .btn.main:hover{background:var(--deep);border-color:var(--deep)}
 .btn.main:active{background:var(--ink)}
 .btn:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
@@ -176,13 +170,12 @@ body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-templa
 .hwc h4{font-size:1.0625rem;font-weight:800;color:var(--deep);letter-spacing:-.02em}
 .hwc small{font-size:.875rem;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:4px}
 .hwc ul{margin-top:6px;display:grid;gap:4px}
-.rep{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;width:100%;padding:0 0 22px;-webkit-tap-highlight-color:transparent}
-.rep:before{content:"";position:absolute;left:18px;top:0;bottom:0;width:8px;background:var(--line)}
-.rep:first-child:before{top:20px;border-radius:4px 4px 0 0}.rep:last-child:before{bottom:auto;height:24px}.rep:only-child:before{display:none}
-.rep .dot{position:relative;width:44px;height:44px;margin:0;font-size:1.0625rem}.rep .dot.hold{font-size:.8125rem}
-.rep:hover .dot{transform:scale(1.08)}
+.rep{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;width:100%;padding:16px 0;border-top:1px solid var(--rule);-webkit-tap-highlight-color:transparent}
+.rep:hover .rh b{text-decoration:underline;text-underline-offset:4px}
 .rep:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
-.rep .rc{display:grid;gap:7px;padding-top:8px}
+.sc{font-size:1.75rem;font-weight:800;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}
+.sc.warn{color:var(--warn-txt,#8a5a00)}.sc.bad{color:var(--bad)}.sc.hold{font-size:1rem;line-height:1.7;color:var(--mut)}
+.rep .rc{display:grid;gap:7px;padding-top:2px}
 .rh{display:flex;align-items:center;gap:12px;font-size:1.0625rem;line-height:1.6}
 .rh b{font-weight:800;flex:none}
 .vb{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--mut);font-variant-numeric:tabular-nums}
@@ -209,19 +202,19 @@ body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-templa
 #tips{display:grid;gap:12px}
 #tips li{font-size:.9375rem;line-height:1.5}
 #tips li span{display:block;font-size:.8125rem;font-weight:700;color:var(--mut)}#tips .tm span{color:var(--line)}
-textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875rem;line-height:1.6;border-radius:var(--r);border:1.5px solid #8b949d;background:#fff;color:var(--ink);padding:12px 14px}
+textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875rem;line-height:1.6;border-radius:var(--r);border:1.5px solid #8b949d;background:var(--paper);color:var(--ink);padding:12px 14px}
 #copy{margin-top:10px;width:100%}
 .foot{font-size:.875rem;line-height:1.6;color:var(--mut);max-width:68ch}
 
 @media(max-width:899px){
   body[data-state=idle] .screen{display:none}
-  body[data-state=idle] .dock{position:fixed;z-index:5;inset:auto 0 0;margin:0;background:#fff;border-top:1.5px solid var(--rule);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+  body[data-state=idle] .dock{position:fixed;z-index:5;inset:auto 0 0;margin:0;background:var(--paper);border-top:1.5px solid var(--rule);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
 }
 @media(min-width:600px){
   .band{padding-top:calc(26px + env(safe-area-inset-top));padding-bottom:26px}
   h1{font-size:2rem}
   .exs span{font-size:1rem}
-  .parts{grid-template-columns:repeat(6,72px)}.parts span{width:60px;height:60px;font-size:1.0625rem}
+  .parts span{font-size:1.0625rem}
   .gtop{grid-template-columns:150px minmax(0,1fr);gap:22px}
   #headline{font-size:1.875rem}
   .kpis{justify-content:start;gap:4px 44px}
@@ -252,20 +245,20 @@ textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875re
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AI 자세코치">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#00793b">
+<meta name="theme-color" content="#1f4fd8">
 </head>
 <body data-state="idle">
-<header class="band" id="band" data-part="하체"><div class="wrap">
+<header class="band" id="band"><div class="wrap">
   <h1>AI 운동 자세 코치</h1>
   <p class="claim">운동 영상을 올리면 AI가 관절을 찾아 반복마다 점수, 각도, 속도를 채점하고 고칠 점과 숙제를 알려 줘요.</p>
   <p class="priv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V7a3 3 0 0 1 6 0v4"/></svg>영상은 기기 안에서만 분석되고 어디에도 올라가지 않아요.</p>
   <p id="nowex"></p>
-  <figure class="sample"><div class="rail" aria-hidden="true"><span class="stn"><span class="dot ok">96</span>1회</span><span class="stn"><span class="dot ok">93</span>2회</span><span class="stn"><span class="dot ok">90</span>3회</span><span class="stn"><span class="dot warn">74</span>4회</span><span class="stn"><span class="dot ok">91</span>5회</span><span class="stn"><span class="dot bad">62</span>6회</span></div>
+  <figure class="sample"><div class="bars" aria-hidden="true"><span class="bar ok" style="--h:45"><b>96</b><i></i><span>1회</span></span><span class="bar ok" style="--h:43"><b>93</b><i></i><span>2회</span></span><span class="bar ok" style="--h:41"><b>90</b><i></i><span>3회</span></span><span class="bar warn" style="--h:30"><b>74</b><i></i><span>4회</span></span><span class="bar ok" style="--h:42"><b>91</b><i></i><span>5회</span></span><span class="bar bad" style="--h:21"><b>62</b><i></i><span>6회</span></span></div>
     <figcaption>예시: 스쿼트 6회. 4회와 6회에서 자세가 무너졌어요.</figcaption></figure>
 </div></header>
 
 <main class="wrap">
-<section id="setup" data-part="하체" aria-label="종목과 촬영 준비">
+<section id="setup" aria-label="종목과 촬영 준비">
   <h2 id="exh">어떤 운동을 찍었나요?</h2>
   <div class="parts" id="parts" role="radiogroup" aria-label="운동 부위"></div>
   <div class="exs" id="exs" role="radiogroup" aria-labelledby="exh"></div>
@@ -297,7 +290,7 @@ textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875re
     </div></details>
 </section>
 
-<section id="stagewrap" data-part="하체" aria-label="영상">
+<section id="stagewrap" aria-label="영상">
   <div class="stage" id="stage">
     <div class="screen">
       <canvas id="cv" width="720" height="1280"></canvas>
@@ -323,7 +316,7 @@ textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875re
   </div>
 </section>
 
-<section id="results" data-part="하체" aria-label="분석 결과" hidden>
+<section id="results" aria-label="분석 결과" hidden>
   <h2 id="headline"></h2>
   <dl class="kpis" id="kpis"></dl>
   <div id="warn"></div>
@@ -1635,39 +1628,30 @@ const opts = () => ({ exercise: $('exercise').value, heightCm: +$('height').valu
 const EXN = () => EXERCISES[$('exercise').value] || EXERCISES.squat;
 const status = (t, kind = '') => { const s = $('status'); s.textContent = t; s.dataset.kind = kind; };
 
-// ---------- 화면 상태와 노선(한 세트 = 한 줄, 한 회 = 한 역) ----------
+// ---------- 화면 상태와 회차별 점수 막대 ----------
 const ICON = { play: '<path d="M7 5l12 7-12 7z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', cam: '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/>', stop: '<path d="M6 6h12v12H6z" fill="currentColor"/>' };
 const icon = (n, t) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg><span>${t}</span>`;
 const setPlayBtn = on => { $('play').innerHTML = on ? icon('pause', '멈춤') : icon('play', '재생'); };
 const setCamBtn = on => { $('cam').innerHTML = on ? icon('stop', '카메라 끄기') : icon('cam', '실시간 카메라'); };
 const PART = () => $('exercise').selectedOptions[0].parentElement.label;
-const LINE_COLOR = { 하체: '#00793b', 등: '#1f4fd8', 가슴: '#8436a5', 어깨: '#006c88', 삼두: '#7d5120', 이두: '#b81c6c' };
 function setState(s) { // idle 고르기 · work 분석 중 · done 결과 · live 카메라
   document.body.dataset.state = s; delete document.body.dataset.setup;
-  if (s !== 'idle') { paintPart(['stagewrap', 'results']); $('nowex').textContent = EXN().name; }
-}
-function paintPart(ids) {
-  ids.forEach(id => { $(id).dataset.part = PART(); });
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', LINE_COLOR[$('band').dataset.part]);
+  if (s !== 'idle') { $('nowex').textContent = EXN().name; }
 }
 const tone = s => s === null || s === undefined ? 'hold' : s >= 85 ? 'ok' : s >= 70 ? 'warn' : 'bad';
-let stops = [], trainEl = null, railW = 0;
-function renderLine() {
+const barH = s => s === null || s === undefined ? 30 : Math.round(6 + (Math.max(40, s) - 40) * 0.7);
+let nowBar = -1;
+function renderBars() {
   const el = $('line'), had = +el.dataset.n || 0;
-  el.dataset.n = reps.length;
-  el.innerHTML = `<div class="rail"><svg id="train" viewBox="0 0 18 20" aria-hidden="true"><path d="M3 0h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-2l-4 6-4-6H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/></svg>${reps.map((r, i) => `<button type="button" class="stn${i >= had && had < reps.length ? ' pop' : ''}" data-t="${r.tStart}" aria-label="${r.n}회 ${r.score === null ? '판정 보류' : r.score + '점'}, 이 장면부터 재생"><span class="dot ${tone(r.score)}${r.score === 100 ? ' c3' : ''}">${r.score ?? '보류'}</span>${r.n}회</button>`).join('')}</div>${reps.length ? '' : '<span class="none">첫 반복을 찾고 있어요</span>'}`;
-  trainEl = $('train'); railW = el.firstChild.offsetWidth;
-  stops = [...el.querySelectorAll('.stn')].map((b, i) => ({ t: reps[i].tPeak, x: b.offsetLeft + b.offsetWidth / 2 }));
+  el.dataset.n = reps.length; nowBar = -1;
+  el.innerHTML = `<div class="bars">${reps.map((r, i) => `<button type="button" class="bar ${tone(r.score)}${i >= had && had < reps.length ? ' pop' : ''}" style="--h:${barH(r.score)}" data-t="${r.tStart}" aria-label="${r.n}회 ${r.score === null ? '판정 보류' : r.score + '점'}, 이 장면부터 재생"><b>${r.score ?? '보류'}</b><i></i><span>${r.n}회</span></button>`).join('') || '<span class="none">첫 반복을 찾고 있어요</span>'}</div>`;
 }
-function moveTrain(t) { // 역 사이는 시간에 맞춰 이동 (노선도처럼 간격은 똑같이)
-  if (!trainEl) return;
-  const end = mode === 'video' && video.duration ? video.duration : t + 3;
-  const pts = [{ t: 0, x: 10 }, ...stops, { t: Math.max(end, (stops.at(-1)?.t ?? 0) + 0.1), x: railW - 10 }];
-  let i = 1; while (i < pts.length - 1 && t > pts[i].t) i++;
-  const a = pts[i - 1], b = pts[i], k = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1, x = a.x + (b.x - a.x) * k;
-  trainEl.style.transform = `translateX(${x}px)`;
-  const el = $('line');
-  if (railW > el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
+function markNow(t) { // 지금 나오는 회차 표시
+  let k = -1; reps.forEach((r, i) => { if (t >= r.tStart - 0.3) k = i; });
+  if (k === nowBar) return;
+  nowBar = k;
+  const el = $('line'); el.querySelectorAll('.bar').forEach((b, i) => b.classList.toggle('now', i === k));
+  const b = el.querySelector('.now'); if (b && el.scrollWidth > el.clientWidth) el.scrollLeft = b.offsetLeft - el.clientWidth / 2;
 }
 const toStage = () => $('stagewrap').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 // 위에서 본 그림: 폰을 어디에 두는지
@@ -1675,14 +1659,14 @@ function drawSpot(views) {
   const phone = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 8L-22 46H22Z" fill="var(--line)" opacity=".2"/><rect x="-13" y="-5" width="26" height="10" rx="3" fill="var(--line)"/></g>`;
   const side = views.includes('side'), front = views.includes('front');
   $('spot').setAttribute('aria-label', `위에서 본 그림. 폰은 몸의 ${[side && '옆', front && '앞'].filter(Boolean).join('이나 ')}에 둬요.`);
-  $('spot').innerHTML = `<circle cx="75" cy="78" r="56" fill="#fff"/>${front ? phone(75, 20, 0) + '<text x="98" y="17">앞</text>' : ''}${side ? phone(17, 78, -90) + phone(133, 78, 90) + '<text x="17" y="112">옆</text><text x="133" y="112">옆</text>' : ''}
-    <path d="M66 62l9-9 9 9" fill="none" stroke="#16191d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="50" y="70" width="50" height="19" rx="9.5" fill="#16191d"/><circle cx="75" cy="78" r="11.5" fill="#fff" stroke="#16191d" stroke-width="3"/>`;
+  $('spot').innerHTML = `<circle cx="75" cy="78" r="56" fill="var(--paper)"/>${front ? phone(75, 20, 0) + '<text x="98" y="17">앞</text>' : ''}${side ? phone(17, 78, -90) + phone(133, 78, 90) + '<text x="17" y="112">옆</text><text x="133" y="112">옆</text>' : ''}
+    <path d="M66 62l9-9 9 9" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="50" y="70" width="50" height="19" rx="9.5" fill="var(--ink)"/><circle cx="75" cy="78" r="11.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="3"/>`;
   $('spot').querySelectorAll('text').forEach(t => { t.setAttribute('text-anchor', 'middle'); t.setAttribute('style', 'font-size:14px;font-weight:800;fill:var(--deep)'); });
 }
 // 부위 → 종목 고르기 (값은 숨긴 #exercise 하나로 관리)
 function buildPicker() {
   const sel = $('exercise'), groups = [...sel.querySelectorAll('optgroup')];
-  $('parts').innerHTML = groups.map(g => `<label data-part="${g.label}"><input class="sr" type="radio" name="part" value="${g.label}"${g.label === PART() ? ' checked' : ''}><span>${g.label}</span></label>`).join('');
+  $('parts').innerHTML = groups.map(g => `<label><input class="sr" type="radio" name="part" value="${g.label}"${g.label === PART() ? ' checked' : ''}><span>${g.label}</span></label>`).join('');
   const list = () => { $('exs').innerHTML = [...groups.find(g => g.label === PART()).children].map(o => `<label><input class="sr" type="radio" name="ex" value="${o.value}"${o.value === sel.value ? ' checked' : ''}><span>${esc(o.textContent)}</span></label>`).join(''); };
   const pick = v => { sel.value = v; sel.dispatchEvent(new Event('change')); };
   $('parts').addEventListener('change', e => { pick(groups.find(g => g.label === e.target.value).children[0].value); list(); });
@@ -1985,7 +1969,7 @@ function render(t) {
   ctx.drawImage(video, 0, 0, cv.width, cv.height);
   const fr = frameAt(t);
   drawOverlay(t, fr?.lm, fr?.f, fr?.contour);
-  moveTrain(t);
+  markNow(t);
 }
 
 
@@ -2067,7 +2051,7 @@ async function analyzeFile(file, retry = false) {
   stopCam();
   busy = true; mode = 'video';
   $('stage').classList.add('on'); $('results').hidden = true; $('player').hidden = true;
-  reps = []; setState('work'); renderLine(); toStage();
+  reps = []; setState('work'); renderBars(); toStage();
   try {
     status('영상 여는 중…');
     if (!(await loadVideo(file))) {
@@ -2093,7 +2077,7 @@ async function analyzeFile(file, retry = false) {
       }
       const rep = analyzer.push({ t, lm, W: cv.width, H: cv.height, back, wl });
       frames.push({ t, lm, contour, f: analyzer.lastFrame && { ...analyzer.lastFrame } });
-      if (rep) { reps.push(rep); renderLine(); }
+      if (rep) { reps.push(rep); renderBars(); }
       render(t);
       if (t >= 4 && !frames.some(f => f.lm)) throw new Error('nobody');
       if (i++ % 3 === 0) {
@@ -2105,7 +2089,7 @@ async function analyzeFile(file, retry = false) {
     const res = 'requestVideoFrameCallback' in video ? await sequential(onFrame, fps, dur) : 'noseq';
     if (res === 'nobody') throw new Error('nobody');
     if (res !== 'ok' && res !== 'stall' || frames.length < n * 0.5) { // 안 되는 브라우저면 예전 방식(건너뛰기)
-      analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000; i = 0; renderLine();
+      analyzer = new MoveAnalyzer(opts()); frames = []; reps = []; tsOff = lastTs + 1000; i = 0; renderBars();
       for (let k = 0; k <= n; k++) {
         const t = Math.min(k / fps, dur - 0.01);
         video.currentTime = t; await once(video, 'seeked');
@@ -2195,7 +2179,7 @@ async function startCam() {
   if (busy) return;
   pause(); mode = 'live';
   $('stage').classList.add('on'); $('player').hidden = true; $('results').hidden = true;
-  reps = []; setState('live'); renderLine(); toStage(); // 누르자마자 카메라 화면으로
+  reps = []; setState('live'); renderBars(); toStage(); // 누르자마자 카메라 화면으로
   status('카메라를 켜는 중이에요...');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $('facing').value, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -2270,7 +2254,7 @@ function renderCompare(ex) {
 }
 function showResults(isLive = false) {
   const s = analyzer.summary();
-  $('results').hidden = false; renderLine();
+  $('results').hidden = false; renderBars();
   const viewTxt = VIEW_NAME[s.view] || '-';
   const warn = [];
   const ex = EXN();
@@ -2299,7 +2283,7 @@ function showResults(isLive = false) {
   $('fatigue').textContent = s.stopAt ? `${s.stopAt}회차부터 올라오는 속도가 첫 반복보다 20% 넘게 느려졌어요. 근력 운동이라면 이쯤에서 세트를 끝내는 게 좋아요.` : '';
   const vmax = Math.max(...reps.map(r => r.vel), 0.01);
   $('reps').innerHTML = reps.map(r => `
-    <button type="button" class="rep" data-t="${r.tStart}"><span class="dot ${tone(r.score)}">${r.score ?? '보류'}</span><span class="rc">
+    <button type="button" class="rep" data-t="${r.tStart}"><span class="sc ${tone(r.score)}">${r.score ?? '보류'}</span><span class="rc">
       <span class="rh"><b>${r.n}회</b><span class="vb">${r.partial || r.covered ? '속도 측정 안 함' : `<i style="--v:${r.vel / vmax * 100}%"></i>${r.vel.toFixed(2)} m/s`}${r.velLoss > 0.2 ? ` · ${Math.round(r.velLoss * 100)}% 느려짐` : ''}</span></span>
       ${r.faults.map(f => `<span class="bad"><b>${esc(f.label)}</b> ${esc(f.detail)} <small>−${f.pen}</small></span>`).join('')}
       ${r.faults.length ? '' : `<span class="ok">${esc(r.good.join(' · '))}</span>`}
@@ -2340,15 +2324,14 @@ $('rate').addEventListener('change', () => { video.playbackRate = +$('rate').val
 $('save').addEventListener('click', exportVideo);
 $('voice').addEventListener('change', e => { speakOn = e.target.checked; });
 $('reps').addEventListener('click', e => { const b = e.target.closest('.rep'); if (b && mode === 'video') { toStage(); play(Math.max(0, +b.dataset.t - 0.3)); } });
-$('line').addEventListener('click', e => { const b = e.target.closest('.stn'); if (b && mode === 'video') play(Math.max(0, +b.dataset.t - 0.3)); });
+$('line').addEventListener('click', e => { const b = e.target.closest('.bar'); if (b && mode === 'video') play(Math.max(0, +b.dataset.t - 0.3)); });
 $('again').addEventListener('click', () => { document.body.dataset.setup = 'open'; $('setup').scrollIntoView({ block: 'start' }); });
 ['height', 'view', 'goal'].forEach(id => $(id).addEventListener('change', optSummary));
-addEventListener('resize', () => { if ($('stage').classList.contains('on')) { renderLine(); if (mode === 'video') moveTrain(video.currentTime); } });
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent = '복사됨'; } catch { $('report').select(); $('copy').textContent = 'Ctrl+C로 복사'; } setTimeout(() => $('copy').textContent = '결과 복사', 1800); });
 status('종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.');
-function showGuide() { const ex = EXN(); $('exguide').textContent = ex.guide; $('goalwrap').hidden = !['squat', 'vsquat'].includes($('exercise').value); document.title = 'AI 운동 자세 코치'; drawSpot(ex.views); optSummary(); $('band').dataset.part = PART(); paintPart(['setup']); if (document.body.dataset.state === 'idle') paintPart(['stagewrap']); }
+function showGuide() { const ex = EXN(); $('exguide').textContent = ex.guide; $('goalwrap').hidden = !['squat', 'vsquat'].includes($('exercise').value); document.title = 'AI 운동 자세 코치'; drawSpot(ex.views); optSummary(); }
 setPlayBtn(false); setCamBtn(false); buildPicker(); showGuide();
-$('exercise').addEventListener('change', () => { showGuide(); if (live) { analyzer = new MoveAnalyzer(opts()); reps = []; setState('live'); renderLine(); } });
+$('exercise').addEventListener('change', () => { showGuide(); if (live) { analyzer = new MoveAnalyzer(opts()); reps = []; setState('live'); renderBars(); } });
 // 미리 모델을 받아 두면 첫 분석이 빨라짐
 setTimeout(() => warmUp().then(() => { if (mode === 'idle') status('준비 완료. 종목을 고르고 영상을 올리거나 실시간 카메라를 켜 주세요.', 'good'); }).catch(() => { }), 300);
 
