@@ -6,15 +6,19 @@
 <title>AI 운동 자세 코치</title>
 <meta name="claude:search" content="스쿼트, 데드리프트, 벤치프레스, 프레스, 로우, 컬, 레터럴 레이즈 같은 프리웨이트 영상을 올리거나 카메라로 비추면 AI가 관절을 찾아 반복마다 점수, 관절 각도, 속도 감소를 채점하는 자세 분석 도구. 관절선이 그려진 영상과 반복별 피드백, 교정 숙제를 보여 준다. 운동 폼 체크, 홈트 코치 앱과 비슷하다.">
 <link rel="preload" href="fonts/coach-core.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/round-core.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* 글꼴: SUIT(OFL)를 필요한 글자만 추려 이름을 바꾼 것. 라이선스는 fonts/OFL.txt */
+/* 글꼴: 본문은 SUIT, 제목·버튼·점수는 배민 주아(둘 다 OFL)를 필요한 글자만 추린 것. 라이선스는 fonts/OFL.txt */
+@font-face{font-family:RoundL;src:url(fonts/jual.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:RoundCore;src:url(fonts/round-core.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Round;src:url(fonts/round-rest.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+AC00-D7A3}
 @font-face{font-family:Coach;src:url(fonts/coach-rest.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+AC00-D7A3}
 @font-face{font-family:CoachCore;src:url(fonts/coach-core.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;
-  --ink:#16191d;--mut:#535b64;--rule:#d9dee3;--paper:#fff;--soft:#f2f4f6;
-  --warn:#ffc21a;--warn-ink:#3d2c00;--warn-soft:#fff4d1;--bad:#cf2417;--bad-soft:#fdeae8;--good:#0a6b3d;
-  --r:10px;--ease:cubic-bezier(.16,1,.3,1)}
-:root{--line:#1f4fd8;--deep:#173fb3;--tint:#edf2ff;--head:var(--line);--head-ink:#fff;--on:#fff;--bar:var(--line);--sbar:#fff}
+  --ink:#43352f;--mut:#75625a;--rule:#f0d9ca;--edge:#b9a296;--paper:#fffdf9;--soft:#fdeee4;
+  --warn:#ffc94a;--warn-ink:#4d3500;--warn-soft:#fff1cc;--bad:#cc3338;--bad-soft:#fde8e6;--good:#0f6b45;
+  --r:20px;--round:RoundL,RoundCore,Round,CoachCore,Coach,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
+:root{--line:#cb441f;--deep:#a93614;--tint:#e4f5ec;--head:#ffd9c7;--head-ink:var(--ink);--on:#fff;--bar:#79cba6;--sbar:#58b98c}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
@@ -31,7 +35,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* 머리띠 */
 .band{background:var(--head);color:var(--head-ink);padding:calc(18px + env(safe-area-inset-top)) 0 20px}
 .band :focus-visible{outline-color:currentColor}
-h1{font-size:1.625rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+h1{font-size:1.875rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
 .claim{margin-top:8px;max-width:34em;font-size:1rem;line-height:1.5}
 .priv{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.875rem;font-weight:600}
 .priv svg{width:20px;height:20px}
@@ -50,7 +54,7 @@ body:not([data-state=idle]) #nowex{display:block;font-size:1.25rem;font-weight:8
 .bar b{font-size:1rem;font-weight:800;letter-spacing:-.02em;color:var(--num,var(--ink));line-height:1.35}
 .bar i{height:calc(var(--h)*1px);border-radius:6px;background:var(--bar)}
 .bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
-.bar.hold i{background:none;border:2px dashed #8b949d}.bar.hold b{font-size:.8125rem;line-height:1.66}
+.bar.hold i{background:none;border:2px dashed var(--edge)}.bar.hold b{font-size:.8125rem;line-height:1.66}
 .bar span{margin-top:5px;padding:1px 0;border-radius:6px}
 button.bar{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.bar:hover i{filter:brightness(.88)}
@@ -58,7 +62,7 @@ button.bar.now span{background:var(--ink);color:var(--paper);font-weight:800}
 button.bar:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
 .sample{--num:var(--head-ink);--lab:var(--head-ink);--bar:var(--sbar)}
 
-.sample .bar.bad i{background:var(--sbad,#ff8b7d)}
+.sample .bar.bad i{background:var(--bad)}
 #line{overflow-x:auto;overflow-y:hidden;padding:12px 3px 4px;margin-top:2px;scrollbar-width:none}
 #line::-webkit-scrollbar{display:none}
 #line .bars{min-height:98px}
@@ -84,7 +88,7 @@ body:not([data-state=idle]) #stagewrap{order:-1}
 .parts input:focus-visible+span,.exs input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .exs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .exs label{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.exs span{display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:var(--r);border:1.5px solid #b9c1c9;font-size:.9375rem;font-weight:600;line-height:1.3;transition:background-color .15s,border-color .15s}
+.exs span{display:flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:var(--r);border:1.5px solid var(--edge);font-size:.9375rem;font-weight:600;line-height:1.3;transition:background-color .15s,border-color .15s}
 .exs label:hover span{border-color:var(--line);background:var(--tint)}
 .exs input:checked+span{background:var(--tint);border-color:var(--line);box-shadow:inset 0 0 0 1px var(--line);color:var(--deep);font-weight:800}
 
@@ -113,12 +117,12 @@ details[open]>summary:after{transform:translateY(4px) rotate(225deg)}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:6px 0 16px}
 .fields>label{display:grid;gap:5px;font-size:.875rem;font-weight:600;color:var(--mut);align-content:start}
 select,input[type=number],textarea,.btn{color-scheme:inherit}
-select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%;height:46px;border-radius:8px;border:1.5px solid #8b949d;background-color:var(--paper);color:var(--ink);padding:0 10px}
+select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%;height:46px;border-radius:8px;border:1.5px solid var(--edge);background-color:var(--paper);color:var(--ink);padding:0 10px}
 .fields .chk{display:flex;align-items:center;gap:10px;font-size:1rem;color:var(--ink);min-height:44px;align-self:end}
 .chk input{width:22px;height:22px;accent-color:var(--line);margin:0}
 
 /* 버튼 */
-.btn{appearance:none;font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1.5px solid #8b949d;min-height:48px;padding:0 16px;border-radius:var(--r);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
+.btn{appearance:none;font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1.5px solid var(--edge);min-height:48px;padding:0 16px;border-radius:var(--r);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
 .btn:hover{background:var(--soft);border-color:var(--ink)}
 .btn:active{background:var(--rule)}
 .btn.main{background:var(--line);border-color:var(--line);color:var(--on);font-weight:800}
@@ -127,7 +131,7 @@ select,input[type=number]{font:inherit;font-size:1rem;font-weight:600;width:100%
 .btn:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
 
 /* 영상 */
-.screen{position:relative;background:#101316;border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
+.screen{position:relative;background:#2e2521;border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
 #cv{display:none;max-width:100%;max-height:64vh;max-height:64svh}
 .stage.on #cv{display:block}.stage.on .empty{display:none}
 .stage:not(.on) :is(#line,#player){display:none}
@@ -179,7 +183,7 @@ body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-templa
 .rh{display:flex;align-items:center;gap:12px;font-size:1.0625rem;line-height:1.6}
 .rh b{font-weight:800;flex:none}
 .vb{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--mut);font-variant-numeric:tabular-nums}
-.vb i{width:56px;height:6px;border-radius:3px;background:var(--rule);overflow:hidden;flex:none}.vb i:before{content:"";display:block;height:100%;width:var(--v);background:var(--line)}
+.vb i{width:56px;height:6px;border-radius:3px;background:var(--rule);overflow:hidden;flex:none}.vb i:before{content:"";display:block;height:100%;width:var(--v);background:var(--bar)}
 .rep .bad,.rep .ok{line-height:1.45}
 .rep .bad b{color:var(--bad);font-weight:800}
 .rep .bad small{font-size:.875rem;font-weight:800;color:var(--bad);white-space:nowrap}
@@ -188,7 +192,7 @@ body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-templa
 .rep .rc>span{display:block}.rep .rc>.rh{display:flex}
 .snaps{display:grid;grid-auto-flow:column;grid-auto-columns:148px;align-items:start;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:-16px;padding:3px 16px 8px}
 .snap{all:unset;box-sizing:border-box;cursor:pointer;scroll-snap-align:center;font-size:.875rem;line-height:1.4}
-.snap img{width:100%;display:block;border-radius:8px;background:#101316}
+.snap img{width:100%;display:block;border-radius:8px;background:#2e2521}
 .snap span{display:block;margin-top:6px}.snap b{font-weight:800}
 .snap:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
 .more{border-top:1.5px solid var(--rule)}.more+.more{margin-top:0!important}
@@ -202,9 +206,18 @@ body[data-state=live] .file{display:none}body[data-state=live] .acts{grid-templa
 #tips{display:grid;gap:12px}
 #tips li{font-size:.9375rem;line-height:1.5}
 #tips li span{display:block;font-size:.8125rem;font-weight:700;color:var(--mut)}#tips .tm span{color:var(--line)}
-textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875rem;line-height:1.6;border-radius:var(--r);border:1.5px solid #8b949d;background:var(--paper);color:var(--ink);padding:12px 14px}
+textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875rem;line-height:1.6;border-radius:var(--r);border:1.5px solid var(--edge);background:var(--paper);color:var(--ink);padding:12px 14px}
 #copy{margin-top:10px;width:100%}
 .foot{font-size:.875rem;line-height:1.6;color:var(--mut);max-width:68ch}
+
+/* 둥근 글씨 */
+h1,h2,h3,h4,summary,.exg,#nowex,.btn,.parts span,.exs span,.bar b,.sc,.kpis dd,.rh b,.rep .bad b,.rep .rc .ok,.snap b,.empty b{font-family:var(--round);letter-spacing:0}
+summary :is(small,span#optsum){font-family:CoachCore,Coach,sans-serif}
+.btn,.exs span,.parts,.parts span{border-radius:99px}
+select,input[type=number]{border-radius:14px}
+.bar i{border-radius:10px}
+.guide,#hw{padding:18px}
+#warn p,#fatigue{border-radius:16px}
 
 @media(max-width:899px){
   body[data-state=idle] .screen{display:none}
@@ -245,7 +258,7 @@ textarea{display:block;width:100%;min-height:200px;font:inherit;font-size:.875re
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AI 자세코치">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1f4fd8">
+<meta name="theme-color" content="#ffd9c7">
 </head>
 <body data-state="idle">
 <header class="band" id="band"><div class="wrap">
