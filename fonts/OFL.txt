@@ -1,3 +1,5 @@
+coach-core, coach-rest: subsets of SUIT. jual, round-core, round-rest: Copyright 2018 The BM JUA Project Authors (subsets). All under the license below.
+
 Copyright (c) 2022, SUNN (http://sun.fo/suit),
 with Reserved Font Name SUIT.
 
